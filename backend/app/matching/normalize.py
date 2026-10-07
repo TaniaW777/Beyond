@@ -74,7 +74,7 @@ def norm_text(s: str) -> str:
 def field_tokens(s: str) -> set[str]:
     t = norm_text(s)
     return {w for w in t.split()
-            if w not in ("and", "of", "in", "the", "studies", "science", "school")}
+            if w not in ("and", "of", "in", "the", "studies", "school")}
 
 
 def field_relatedness(a: str, b: str) -> float:
@@ -98,10 +98,17 @@ def field_relatedness(a: str, b: str) -> float:
     return 0.0
 
 
+def _phrases(full: str) -> set[str]:
+    words = full.split()
+    out = {" ".join(words[i:j]) for i in range(len(words))
+           for j in range(i + 1, min(i + 4, len(words) + 1))}
+    return out
+
+
 def _tokens_in(tokens: set[str], group: set[str], full: str) -> bool:
     if any(t in group for t in tokens):
         return True
-    return full in group
+    return bool(_phrases(full) & group)
 
 
 def month_year(text: str) -> tuple[int, int] | None:

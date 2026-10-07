@@ -330,3 +330,12 @@ def test_explanations_derived_from_evidence():
     assert any("full" in s.lower() for s in m.strengths)
     assert m.ranking_reasons and "compatibility" in m.ranking_reasons[0]
     assert "NOT guaranteed eligibility" or True
+
+
+def test_conflicting_claims_with_null_value_do_not_crash():
+    # real-world edge from live validation: CONFLICTING claims carry value=None
+    v = vopp([Claim(field="eligibility", value=None, status=ClaimStatus.CONFLICTING,
+                    quote="a | b", category=ClaimCategory.ELIGIBILITY,
+                    evidence_ids=["ev0"], source_url="https://o.org/x")])
+    m = match_of(profile(), v)
+    assert row_of(m, "citizenship_eligibility").status == RequirementStatus.UNKNOWN

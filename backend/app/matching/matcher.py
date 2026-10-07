@@ -37,7 +37,7 @@ def _claim_confidence(c: Claim) -> str:
 def _row(category, requirement, status, explanation, profile_side=None,
          claim: Claim | None = None) -> RequirementMatch:
     return RequirementMatch(
-        category=category, requirement=requirement,
+        category=category, requirement=requirement or "(requirement value unavailable)",
         candidate_evidence=profile_side,
         opportunity_evidence=(claim.value if claim and claim.value else None),
         status=status, explanation=explanation,
@@ -74,7 +74,7 @@ class RequirementMatcher:
         if claim is None and not target:
             return _row("degree_level", "no degree-level claim", RequirementStatus.NOT_APPLICABLE,
                         "neither side states a degree level")
-        opp_level = level_of(claim.value or "") if claim else None
+        opp_level = level_of(claim.value or "") if (claim and claim.value) else None
         prof_level = level_of(target or "") if target else None
         if claim is None:
             return _row("degree_level", "opportunity degree level not established",
@@ -84,6 +84,11 @@ class RequirementMatcher:
         if prof_level is None:
             return _row("degree_level", claim.value, RequirementStatus.UNKNOWN,
                         "profile does not state a target degree level",
+                        claim=claim, profile_side=target)
+        if opp_level is None:
+            return _row("degree_level", "degree level not parseable from claim",
+                        RequirementStatus.UNKNOWN,
+                        "opportunity claim does not establish a comparable level",
                         claim=claim, profile_side=target)
         if opp_level == prof_level:
             return _row("degree_level", claim.value, RequirementStatus.SUPPORTED,
@@ -198,7 +203,7 @@ class RequirementMatcher:
                         "profile contains no country/nationality information — "
                         "never inferred from university, language or name",
                         claim=claim)
-        val = norm_text(claim.value + " " + (claim.quote or ""))
+        val = norm_text((claim.value or "") + " " + (claim.quote or ""))
         if country_excluded(country, claim.value):
             return _row("citizenship_eligibility", claim.value,
                         RequirementStatus.CONTRADICTED,
