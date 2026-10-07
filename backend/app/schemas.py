@@ -272,5 +272,65 @@ class PreparationPriority(BaseModel):
     addresses_gap: Optional[str] = None  # must link to an identified gap
 
 
+# --- Phase 2B: SearchIntent + discovery contracts ----------------------------
+
+class SearchIntent(BaseModel):
+    """WHAT the Eyes should search for, derived from ProfileAnalysis.
+
+    Epistemic rule: every field must come from the profile. Unestablished
+    dimensions (geography, degree, funding...) stay None — never invented.
+    """
+    primary_goal: Optional[str] = None
+    target_degree: Optional[str] = None
+    target_fields: list[str] = Field(default_factory=list)
+    funding_requirement: Optional[str] = None
+    geography: Optional[str] = None          # only when explicitly supported
+    current_level: Optional[str] = None      # e.g. "final year BSc"
+    themes: list[str] = Field(default_factory=list)             # search themes
+    eligibility_signals: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)        # values only
+    signals_to_explore: list[str] = Field(default_factory=list)  # gaps worth exploring
+
+    @classmethod
+    def from_analysis(cls, analysis: "ProfileAnalysis") -> "SearchIntent":
+        sig = analysis.search_signals
+        goal = analysis.goals[0] if analysis.goals else None
+        if goal is None and (sig.target_degree or sig.target_field):
+            goal = " ".join(filter(None, [sig.target_degree, sig.target_field])) + " opportunities"
+        # split compound target fields ("ML/AI" -> ["ML/AI", "ML", "AI"]) and dedupe
+        raw_fields = [sig.target_field] if sig.target_field else []
+        raw_fields += [p.strip() for p in (sig.target_field or "").replace(",", "/").split("/") if p.strip()]
+        seen, target_fields = set(), []
+        for f in raw_fields:
+            if f not in seen:
+                seen.add(f)
+                target_fields.append(f)
+        constraints = [c.value for c in analysis.constraints if c.explicitly_stated]
+        return cls(
+            primary_goal=goal,
+            target_degree=sig.target_degree,
+            target_fields=target_fields[:4],
+            funding_requirement=sig.funding_requirement,
+            geography=sig.geography,
+            current_level=sig.level_of_study_detail,
+            eligibility_signals=[c.kind.value for c in analysis.constraints
+                                 if c.explicitly_stated][:5],
+            constraints=constraints[:5],
+            signals_to_explore=[g.area for g in analysis.profile_gaps
+                                if g.severity != "low"][:3],
+        )
+
+
+class DiscoveryStatus(str, Enum):
+    SUCCESS = "success"
+    PARTIAL = "partial"                  # some queries failed or were skipped
+    DEGRADED = "degraded"                # live search unavailable; user links only
+    BUDGET_EXHAUSTED = "budget_exhausted"
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
+    NO_CANDIDATES = "no_candidates"
+
+
 # resolve forward references
 ProfileAnalysis.model_rebuild()
+SearchIntent.model_rebuild()
+
