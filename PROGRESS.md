@@ -198,3 +198,16 @@ Tests: 40/40 passing (mocked) + 1 live smoke (not in suite).
 - Tests: 46/46 mocked pass. Real-Groq integration (3 analysis calls, no search):
   all succeeded on gpt-oss-120b, ~13s wall each, valid strict JSON, no fabrication
   detected; correct fact/inference labeling; gaps→priorities linked. NOT in test suite.
+
+---
+
+# Phase 2B — Eyes: discovery (2026-10-07): COMPLETE (backend branch)
+
+SearchIntent contract, targeted query generation (7 theme families, per-run cap,
+dedupe-safe), multi-query discovery through the single existing GroqSearchProvider
+with Phase-B-boundary prompt (candidates only; funding/deadline text = unverified
+raw context), cross-query deduplication with provenance, explicit DiscoveryStatus,
+POST /api/discover (session + prior analysis required; session-only storage).
+74/74 tests (28 new Phase 2B). Live run: intent sensible, queries targeted, real
+search performed, candidate + provenance returned, mid-run 429 -> honest partial
+status, budget accounting 12,034/200,000 tokens. Phase 2C (verification) NOT started.

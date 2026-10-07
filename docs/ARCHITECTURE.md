@@ -91,3 +91,25 @@ fields that cannot be established stay null; unparseable LLM output falls to the
 next provider in the chain before a repair retry; persistent unparseability raises
 AnalysisError (no degraded/fabricated profile). None of the downstream layers are
 invoked in Phase 2A.
+
+## Phase 2B addendum — Eyes: discovery flow
+
+```
+ProfileAnalysis (2A)
+  → SearchIntent            (schemas.SearchIntent — profile-derived only, never invented)
+  → QueryGenerator          (discovery/queries.py — themes: broad, lesser-known,
+                             institutional, fellowship, geographic-only-when-justified,
+                             funding-first, gap-driven; per-run cap, unique by construction)
+  → DiscoveryService.discover_run  (through the ONE GroqSearchProvider)
+  → cross-query dedup       (discovery/dedupe.py — normalized URL else name+org;
+                             multi-query provenance kept in found_in_queries)
+  → UNVERIFIED candidates   (OpportunityCandidate, session-only)
+  → [Phase 2C — NOT IMPLEMENTED: verification]
+```
+
+All candidates remain UNVERIFIED: funding/deadline/eligibility text from search is
+raw context only. Explicit DiscoveryStatus on every run: success / partial /
+degraded / budget_exhausted / provider_unavailable / no_candidates. Degraded mode
+returns user-provided links only, labeled. Live-validated 2026-10-07: real run
+returned partial status after a provider-side rolling-quota 429 mid-run, keeping
+the first query's candidate with full provenance.
