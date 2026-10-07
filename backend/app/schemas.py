@@ -400,6 +400,71 @@ class DiscoveryStatus(str, Enum):
     NO_CANDIDATES = "no_candidates"
 
 
+# --- Phase 2D: matching / compatibility / ranking contracts -------------------
+
+class RequirementStatus(str, Enum):
+    """Status of one opportunity-requirement vs the student's evidence."""
+    SUPPORTED = "supported"        # evidence on both sides aligns
+    PARTIAL = "partial"           # alignment is real but incomplete
+    CONTRADICTED = "contradicted" # evidence on both sides conflicts
+    UNKNOWN = "unknown"           # cannot be established from current evidence
+    NOT_APPLICABLE = "not_applicable"
+
+
+class EligibilityStatus(str, Enum):
+    ELIGIBLE = "eligible"                    # all evidenced requirements supported
+    POTENTIALLY_ELIGIBLE = "potentially_eligible"  # supported + unknowns remain
+    INELIGIBLE = "ineligible"                # an evidenced requirement is contradicted
+    UNKNOWN = "unknown"                      # no eligibility evidence available
+
+
+class ActionabilityStatus(str, Enum):
+    ACTIONABLE = "actionable"                # verified current deadline ahead
+    EXPIRED_PREP_TARGET = "expired_prep_target"  # stale/past deadline: useful as a
+                                                  # future-cycle preparation target only
+    CONFLICTING_DATES = "conflicting_dates"  # deadline evidence conflicts
+    UNKNOWN_TIMING = "unknown_timing"        # no usable deadline evidence
+
+
+class FundingFit(str, Enum):
+    FULLY_FUNDED_INDICATED = "fully_funded_indicated"
+    PARTIALLY_FUNDED_INDICATED = "partially_funded_indicated"
+    FUNDING_AVAILABLE_UNCLEAR = "funding_available_unclear"
+    NO_FUNDING_EVIDENCE = "no_funding_evidence"
+    CONFLICTING_FUNDING = "conflicting_funding"
+    UNKNOWN = "unknown"
+
+
+class RequirementMatch(BaseModel):
+    """One opportunity requirement compared with the student's evidence."""
+    category: str                                   # dimension name
+    requirement: str                                # what the opportunity requires (from claims)
+    candidate_evidence: Optional[str] = None        # profile side
+    opportunity_evidence: Optional[str] = None      # claim side (value/quote ref)
+    status: RequirementStatus
+    explanation: str
+    evidence_ids: list[str] = Field(default_factory=list)
+    confidence: str = "medium"                      # high | medium | low
+
+
+class OpportunityMatch(BaseModel):
+    """Phase 2D result for one verified opportunity."""
+    candidate_id: Optional[str] = None
+    opportunity_name: str = ""
+    eligibility_status: EligibilityStatus
+    compatibility_score: int                        # 0-100 over KNOWN dimensions
+    confidence_score: int                           # 0-100: share of weight that is known
+    requirement_matches: list[RequirementMatch] = Field(default_factory=list)
+    strengths: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    unknowns: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    ranking_reasons: list[str] = Field(default_factory=list)
+    actionability_status: ActionabilityStatus
+    funding_fit: FundingFit = FundingFit.UNKNOWN
+    overall_status: Optional[str] = None            # carried from Phase 2C verification
+
+
 # resolve forward references
 ProfileAnalysis.model_rebuild()
 SearchIntent.model_rebuild()
