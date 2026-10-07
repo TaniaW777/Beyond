@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Beyond — foundation</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 3rem auto;
+           padding: 0 1rem; color: #1a202c; background: #f7fafc; }
+    h1 { font-size: 1.4rem; } code { background: #edf2f7; padding: .1rem .3rem; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 1rem 1.25rem; margin: 1rem 0; }
+    .ok { color: #276749; } .err { color: #9b2c2c; }
+    button { padding: .4rem 1rem; border-radius: 6px; border: 1px solid #cbd5e0;
+             background: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Beyond <span style="font-weight:400">— see further, go further</span></h1>
+  <p>Phase 1 foundation. The real UI arrives with the first vertical slice.</p>
+  <div class="card">
+    <p>Backend: <code id="backend-url">http://127.0.0.1:8000</code></p>
+    <button id="check">Check backend status</button>
+    <pre id="out" style="white-space:pre-wrap">not checked yet</pre>
+  </div>
+  <script>
+    const out = document.getElementById("out");
+    document.getElementById("check").onclick = async () => {
+      try {
+        const health = await fetch("http://127.0.0.1:8000/health").then(r => r.json());
+        const status = await fetch("http://127.0.0.1:8000/api/status").then(r => r.json());
+        out.className = "ok";
+        out.textContent = JSON.stringify({health, status}, null, 2);
+      } catch (e) {
+        out.className = "err";
+        out.textContent = "Backend unreachable: " + e;
+      }
+    };
+  </script>
+</body>
+</html>
