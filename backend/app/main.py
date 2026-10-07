@@ -21,6 +21,10 @@ from .discovery.queries import QueryGenerator
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
+from .matching.ranking import rank as rank_matches
+from .matching.scoring import MatchingService
+from .schemas import ProfileAnalysis as _PA
+from .schemas import VerifiedOpportunity as _VO
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
                       Requirement, SearchIntent)
 from .sessions import SessionStore
@@ -236,16 +240,71 @@ def status() -> dict:
 
 
 class MatchRequest(BaseModel):
-    requirements: list[Requirement]
-    profile: ProfileIn
+    # legacy Phase-1 demo shape (requirements + profile) OR Phase 2D session shape
+    requirements: Optional[list[Requirement]] = None
+    profile: Optional[ProfileIn] = None
+    session_id: Optional[str] = None
+    opportunity_ids: Optional[list[str]] = None
+
+
+matching_service = MatchingService()
 
 
 @app.post("/api/match")
 def match(req: MatchRequest) -> dict:
-    """Deterministic requirement/evidence matching (foundation demo of the
-    future matching engine). Session profile may also be used once wired."""
+    """Deterministic matching. Two shapes (backwards compatible):
+    - legacy Phase-1 demo: {requirements, profile}
+    - Phase 2D session flow: {session_id, opportunity_ids?} — matches the
+      session's verified opportunities against the session's Phase 2A analysis,
+      ranks deterministically, preserves all uncertainty. Session-only."""
+    if req.session_id is not None:
+        return _match_session(req)
+    if req.requirements is None or req.profile is None:
+        raise HTTPException(400, "provide either {session_id[, opportunity_ids]} "
+                                 "or the legacy {requirements, profile} shape")
     assessments = assess_all(req.requirements, req.profile.evidence)
     return {"assessments": [a.model_dump(mode="json") for a in assessments]}
+
+
+def _match_session(req: MatchRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    analysis_data = session.data.get("profile_analysis")
+    if analysis_data is None:
+        raise HTTPException(400, "no profile analysis in this session — submit a "
+                                 "profile first (POST /api/profile)")
+    verified_data = session.data.get("verified") or []
+    if not verified_data:
+        raise HTTPException(400, "no verified opportunities in this session — run "
+                                 "POST /api/verify first")
+    analysis = _PA.model_validate(analysis_data)
+    verified = [_VO.model_validate(v) for v in verified_data]
+    if req.opportunity_ids:
+        verified = [v for v in verified
+                    if (v.candidate_id or v.candidate.candidate_id) in req.opportunity_ids]
+        unknown = set(req.opportunity_ids) - {
+            v.candidate_id or v.candidate.candidate_id for v in verified}
+        if unknown:
+            raise HTTPException(400, f"unknown opportunity ids in this session: {sorted(unknown)}")
+    matches = [matching_service.match_one(analysis, v) for v in verified]
+    ranked = rank_matches(matches, analysis)
+    session.data["matches"] = [m.model_dump(mode="json") for m in ranked]
+    return {
+        "ranking": [
+            {"rank": i + 1,
+             "candidate_id": m.candidate_id,
+             "opportunity": m.opportunity_name,
+             "eligibility_status": m.eligibility_status.value,
+             "compatibility_score": m.compatibility_score,
+             "confidence_score": m.confidence_score,
+             "funding_fit": m.funding_fit.value,
+             "actionability_status": m.actionability_status.value}
+            for i, m in enumerate(ranked)],
+        "matches": [m.model_dump(mode="json") for m in ranked],
+        "note": "evidence-based fit estimates — NOT guaranteed eligibility; "
+                "unknown/conflicting/stale information is preserved, never resolved",
+    }
 
 
 # NOTE: no LLM-calling endpoint is exposed yet — the chain is wired and tested

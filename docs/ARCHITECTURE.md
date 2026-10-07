@@ -137,3 +137,35 @@ never discarded on failure. POST /api/verify (session-scoped candidate ids from
 /api/discover). Session-only storage throughout. Live-validated 2026-10-07 on
 ai.aims.ac.za (verified claims + correctly STALE 2026-cycle deadlines) and
 datascienceafrica.org (correctly UNVERIFIED-capped, two honest conflicts).
+
+## Phase 2D addendum — Matching, Compatibility & Ranking
+
+```
+ProfileAnalysis (2A) + VerifiedOpportunity (2C)
+  → RequirementMatcher   (matching/matcher.py — 12 deterministic dimensions, no LLM)
+  → scoring              (matching/scoring.py — weighted compatibility + confidence)
+  → ranking              (matching/ranking.py — fit-based, stable, deterministic)
+  → OpportunityMatch     (statuses, scores, strengths/risks/unknowns/gaps, reasons)
+```
+
+- **Statuses:** SUPPORTED / PARTIAL / CONTRADICTED / UNKNOWN / NOT_APPLICABLE per
+  requirement; eligibility ELIGIBLE / POTENTIALLY_ELIGIBLE / INELIGIBLE / UNKNOWN
+  (only evidenced contradictions produce INELIGIBLE; unknown never rejects).
+- **Scores:** compatibility = weighted result over KNOWN dimensions only
+  (UNKNOWN/NOT_APPLICABLE excluded from numerator and denominator); confidence =
+  share of weight actually evaluable. (0,0) for fully-unknown — never a false
+  positive. Weights: degree 20, field 20, career 15, eligibility 15, funding 15,
+  deadline 5, research 5, professional 5, leadership 5.
+- **Deadlines:** past/stale = EXPIRED_PREP_TARGET — never ranked as immediately
+  actionable, never converted to an inferred next-cycle date.
+- **Funding:** verified coverage wording only; 'scholarship available' ≠
+  'fully funded'; conflicts preserved as uncertainty.
+- **Fields:** controlled relatedness groups incl. phrase matching (CS/AI/ML/DS
+  related; CS↔Medicine never matches via an AI mention). Nationality never
+  inferred from university/language/name.
+- **Ranking key:** eligibility viability → actionability → compatibility →
+  funding (when required) → career alignment → confidence → stable candidate_id
+  tie-break. Prestige/search position never enter. Output is an evidence-based
+  fit estimate, NOT guaranteed eligibility.
+- **API:** POST /api/match accepts {session_id, opportunity_ids?} (requires 2A
+  analysis + 2C verification in-session) or the legacy Phase-1 demo shape.

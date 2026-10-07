@@ -225,3 +225,21 @@ assigned by /api/discover. 145/145 tests (71 new). Live validation (2 candidates
 AIMS official page -> verbatim-quoted VERIFIED claims, fully_funded_indicated
 scope, STALE previous-cycle deadlines (correct); DSA unknown-domain -> claims
 capped UNVERIFIED, two CONFLICTING categories preserved. Phase 2D NOT started.
+
+---
+
+# Phase 2D — Matching, Compatibility & Ranking (2026-10-07): COMPLETE (backend branch)
+
+Deterministic matching layer (no LLM in score path): RequirementMatcher (12
+dimensions, epistemically conservative — missing info is UNKNOWN, never
+SUPPORTED, never rejection), weighted compatibility + separate confidence
+score (unknown excluded from both sides), eligibility incl. hard constraints
+only on evidenced contradictions, funding-fit classification, deadline
+actionability (expired = prep-target), fit-based deterministic ranking with
+stable tie-breaks. /api/match dual-shape (legacy + session flow). 200/200
+tests (55 new 2D). Live validation (bounded, no search; ~4 runs of 3 inference
+calls each during fix verification): determinism verified across runs and
+input order; AIMS scored 93-94/75-90 with honest expired_prep_target; DSA
+100/35 potentially_eligible after fixes; three real bugs found and fixed by
+live data (null-value conflicting claims, phrase-level field matching,
+null degree level). Phase 2E NOT started.
