@@ -25,6 +25,9 @@ from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
                       Requirement, SearchIntent)
 from .sessions import SessionStore
 from .verification.base import HttpFetchVerifier
+from .verification.extract import EvidenceExtractor
+from .verification.fetcher import SafeHttpFetcher
+from .verification.pipeline import VerificationService
 
 settings = load_settings()
 
@@ -41,6 +44,8 @@ discovery = DiscoveryService(
                                token_budget=settings.discovery_token_budget)
     if settings.groq_api_key else None)
 verifier = HttpFetchVerifier()
+verification_service = VerificationService(
+    fetcher=SafeHttpFetcher(), extractor=EvidenceExtractor(llm_chain))
 sessions = SessionStore(ttl_seconds=settings.session_ttl_seconds)
 
 
@@ -135,8 +140,12 @@ def discover(req: DiscoverRequest) -> dict:
                 "note": "profile establishes too little to form discovery queries"}
 
     run = discovery.discover_run(queries)
+    # assign stable session-scoped ids (c1, c2, ...) for Phase 2C selection
+    existing = len(session.data.get("candidates") or [])
+    for i, c in enumerate(run.candidates, start=existing + 1):
+        c.candidate_id = f"c{i}"
     # session-only storage of raw candidates
-    session.data["candidates"] = [c.model_dump(mode="json") for c in run.candidates]
+    session.data["candidates"] = (session.data.get("candidates") or []) +         [c.model_dump(mode="json") for c in run.candidates]
     return {
         "status": run.status.value,
         "degraded_reason": run.degraded_reason,
@@ -149,6 +158,44 @@ def discover(req: DiscoverRequest) -> dict:
         "candidates": [c.model_dump(mode="json") for c in run.candidates],
         "note": "all candidates are UNVERIFIED — funding/deadline/eligibility text "
                 "is raw discovery context until Phase 2C verification",
+    }
+
+
+class VerifyRequest(BaseModel):
+    session_id: str
+    candidate_ids: Optional[list[str]] = None   # None -> verify all (bounded)
+    limit: int = 3                              # conservative per-run verification cap
+
+
+# --- Phase 2C: verification --------------------------------------------------
+# UNVERIFIED candidates -> source resolution -> safe fetch -> grounded extraction
+# -> evaluated claims -> VerifiedOpportunity. Never invents facts; conflicts and
+# staleness are preserved; results are session-only. No matching/ranking here.
+
+@app.post("/api/verify")
+def verify_candidates(req: VerifyRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    stored = session.data.get("candidates") or []
+    if not stored:
+        raise HTTPException(400, "no discovered candidates in this session — run POST /api/discover first")
+    from .schemas import OpportunityCandidate as _OC
+    if req.candidate_ids:
+        selected = [_OC.model_validate(c) for c in stored
+                    if c.get("candidate_id") in req.candidate_ids]
+        unknown = set(req.candidate_ids) - {c.candidate_id for c in selected}
+        if unknown:
+            raise HTTPException(400, f"unknown candidate ids in this session: {sorted(unknown)}")
+    else:
+        selected = [_OC.model_validate(c) for c in stored]
+    results = verification_service.verify_many(selected, limit=max(1, min(req.limit, 5)))
+    session.data["verified"] = [v.model_dump(mode="json") for v in results]
+    return {
+        "verified": [v.model_dump(mode="json") for v in results],
+        "n_verified_runs": len(results),
+        "note": "verification evidence-based only; CONFLICTING/STALE/UNVERIFIED "
+                "statuses are honest outcomes, not failures",
     }
 
 
