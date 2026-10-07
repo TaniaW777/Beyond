@@ -17,13 +17,17 @@ from .config import ConfigError, load_settings
 from .analysis.profile_analyzer import AnalysisError, ProfileAnalyzer
 from .discovery.base import DiscoveryService
 from .discovery.groq_search import GroqSearchProvider
+from .discovery.queries import QueryGenerator
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
-                      Requirement)
+                      Requirement, SearchIntent)
 from .sessions import SessionStore
 from .verification.base import HttpFetchVerifier
+from .verification.extract import EvidenceExtractor
+from .verification.fetcher import SafeHttpFetcher
+from .verification.pipeline import VerificationService
 
 settings = load_settings()
 
@@ -40,6 +44,8 @@ discovery = DiscoveryService(
                                token_budget=settings.discovery_token_budget)
     if settings.groq_api_key else None)
 verifier = HttpFetchVerifier()
+verification_service = VerificationService(
+    fetcher=SafeHttpFetcher(), extractor=EvidenceExtractor(llm_chain))
 sessions = SessionStore(ttl_seconds=settings.session_ttl_seconds)
 
 
@@ -102,6 +108,95 @@ def get_analysis(session_id: str) -> dict:
     if analysis is None:
         raise HTTPException(404, "no profile analysis in this session")
     return analysis
+
+
+class DiscoverRequest(BaseModel):
+    session_id: str
+    max_queries: Optional[int] = None    # per-run budget cap (queries)
+
+
+# --- Phase 2B: Eyes — discovery ---------------------------------------------
+# Profile analysis -> SearchIntent -> targeted queries -> Groq browser search
+# -> raw UNVERIFIED candidates (Phase 2C verification has NOT been implemented;
+# nothing here scores, verifies, or recommends). Session-only storage.
+
+@app.post("/api/discover")
+def discover(req: DiscoverRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    analysis_data = session.data.get("profile_analysis")
+    if analysis_data is None:
+        raise HTTPException(400, "no profile analysis in this session — submit a profile first (POST /api/profile)")
+    analysis = ProfileAnalysis.model_validate(analysis_data)
+
+    intent = SearchIntent.from_analysis(analysis)
+    generator = QueryGenerator(max_queries=req.max_queries or 4)
+    queries = generator.generate(intent)
+    if not queries:
+        return {"status": "no_candidates",
+                "search_intent": intent.model_dump(mode="json"),
+                "queries": [], "candidates": [],
+                "note": "profile establishes too little to form discovery queries"}
+
+    run = discovery.discover_run(queries)
+    # assign stable session-scoped ids (c1, c2, ...) for Phase 2C selection
+    existing = len(session.data.get("candidates") or [])
+    for i, c in enumerate(run.candidates, start=existing + 1):
+        c.candidate_id = f"c{i}"
+    # session-only storage of raw candidates
+    session.data["candidates"] = (session.data.get("candidates") or []) +         [c.model_dump(mode="json") for c in run.candidates]
+    return {
+        "status": run.status.value,
+        "degraded_reason": run.degraded_reason,
+        "search_intent": intent.model_dump(mode="json"),
+        "queries": [{"theme": q["theme"], "query": q["query"]} for q in queries],
+        "query_runs": [{"theme": r.theme, "query": r.query, "status": r.status,
+                        "candidates": r.candidates, "error": r.error}
+                       for r in run.query_runs],
+        "tokens_spent": run.tokens_spent,
+        "candidates": [c.model_dump(mode="json") for c in run.candidates],
+        "note": "all candidates are UNVERIFIED — funding/deadline/eligibility text "
+                "is raw discovery context until Phase 2C verification",
+    }
+
+
+class VerifyRequest(BaseModel):
+    session_id: str
+    candidate_ids: Optional[list[str]] = None   # None -> verify all (bounded)
+    limit: int = 3                              # conservative per-run verification cap
+
+
+# --- Phase 2C: verification --------------------------------------------------
+# UNVERIFIED candidates -> source resolution -> safe fetch -> grounded extraction
+# -> evaluated claims -> VerifiedOpportunity. Never invents facts; conflicts and
+# staleness are preserved; results are session-only. No matching/ranking here.
+
+@app.post("/api/verify")
+def verify_candidates(req: VerifyRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    stored = session.data.get("candidates") or []
+    if not stored:
+        raise HTTPException(400, "no discovered candidates in this session — run POST /api/discover first")
+    from .schemas import OpportunityCandidate as _OC
+    if req.candidate_ids:
+        selected = [_OC.model_validate(c) for c in stored
+                    if c.get("candidate_id") in req.candidate_ids]
+        unknown = set(req.candidate_ids) - {c.candidate_id for c in selected}
+        if unknown:
+            raise HTTPException(400, f"unknown candidate ids in this session: {sorted(unknown)}")
+    else:
+        selected = [_OC.model_validate(c) for c in stored]
+    results = verification_service.verify_many(selected, limit=max(1, min(req.limit, 5)))
+    session.data["verified"] = [v.model_dump(mode="json") for v in results]
+    return {
+        "verified": [v.model_dump(mode="json") for v in results],
+        "n_verified_runs": len(results),
+        "note": "verification evidence-based only; CONFLICTING/STALE/UNVERIFIED "
+                "statuses are honest outcomes, not failures",
+    }
 
 
 

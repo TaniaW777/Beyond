@@ -20,11 +20,38 @@ def utcnow() -> datetime:
 # --- verification -----------------------------------------------------------
 
 class ClaimStatus(str, Enum):
-    VERIFIED = "verified"            # supported by a verbatim quote from the official source
-    UNVERIFIED = "unverified"        # stated somewhere but not confirmed on official page
-    MISSING = "missing"              # not found anywhere
-    CONFLICTING = "conflicting"      # sources disagree — surfaced, never silently resolved
-    STALE = "stale"                  # source looks outdated; may be discontinued
+    VERIFIED = "verified"            # supported by a verbatim quote from an authoritative source
+    UNVERIFIED = "unverified"        # appeared in discovery, but authoritative evidence not established
+    MISSING = "missing"              # not encountered anywhere (legacy alias, kept for 2A/2B compat)
+    NOT_FOUND = "not_found"          # verification looked for this and could not establish it
+    CONFLICTING = "conflicting"      # credible sources disagree — preserved, never silently resolved
+    STALE = "stale"                  # evidence indicates an outdated cycle / superseded info
+
+
+class ClaimCategory(str, Enum):
+    """Phase 2C claim taxonomy. Claims are only created for information
+    actually encountered — never force every opportunity to have every claim."""
+    PROGRAM_IDENTITY = "program_identity"
+    ORGANIZATION = "organization"
+    PROGRAM_TYPE = "program_type"
+    DEGREE_LEVEL = "degree_level"
+    FIELD = "field"
+    STUDY_LOCATION = "study_location"
+    FUNDING = "funding"
+    FUNDING_SCOPE = "funding_scope"
+    TUITION_COVERAGE = "tuition_coverage"
+    LIVING_SUPPORT = "living_support"
+    TRAVEL_SUPPORT = "travel_support"
+    DEADLINE = "deadline"
+    APPLICATION_OPEN_DATE = "application_open_date"
+    ELIGIBILITY = "eligibility"
+    CITIZENSHIP_ELIGIBILITY = "citizenship_eligibility"
+    ACADEMIC_REQUIREMENTS = "academic_requirements"
+    LANGUAGE_REQUIREMENTS = "language_requirements"
+    APPLICATION_URL = "application_url"
+    PROGRAM_URL = "program_url"
+    APPLICATION_STATUS = "application_status"
+    PROGRAM_DURATION = "program_duration"
 
 
 class Claim(BaseModel):
@@ -35,12 +62,44 @@ class Claim(BaseModel):
     source_url: Optional[str] = None
     quote: Optional[str] = None      # verbatim supporting quote (required for VERIFIED)
     fetched_at: Optional[datetime] = None
+    # --- Phase 2C extensions ---
+    category: Optional[ClaimCategory] = None
+    qualifiers: list[str] = Field(default_factory=list)   # "up to", "competitive", ...
+    evidence_ids: list[str] = Field(default_factory=list) # what exactly supports this
+    note: Optional[str] = None       # why a status was assigned (conflicts, staleness...)
 
 
 class SourceKind(str, Enum):
     OFFICIAL = "official"            # host domain matches the opportunity's organization
     SECONDARY = "secondary"          # news, aggregator, forum — lead, not proof
     UNKNOWN = "unknown"
+
+
+class SourceClassification(str, Enum):
+    """Phase 2C granular, evidence-based source classification (domain/TLD/path
+    rules only — never classified from page titles)."""
+    OFFICIAL_PROGRAM = "official_program"
+    OFFICIAL_UNIVERSITY = "official_university"
+    OFFICIAL_GOVERNMENT = "official_government"
+    OFFICIAL_FOUNDATION = "official_foundation"
+    OFFICIAL_APPLICATION_PORTAL = "official_application_portal"
+    OFFICIAL_DOCUMENT = "official_document"
+    SECONDARY_REPUTABLE = "secondary_reputable"
+    AGGREGATOR = "aggregator"
+    UNKNOWN = "unknown"
+
+
+class Evidence(BaseModel):
+    """Purpose-specific evidence supporting claims. Minimal by design: a verbatim
+    snippet, its source, and dates — never whole pages."""
+    id: str
+    source_url: str
+    source_type: SourceClassification
+    snippet: str                              # verbatim, capped
+    category: Optional[ClaimCategory] = None  # claim this evidence supports
+    evidence_date: Optional[str] = None       # date stated by the source, if any
+    fetched_at: datetime
+    provenance: str = "official_source_fetch" # how this evidence entered the system
 
 
 class OpportunityCandidate(BaseModel):
@@ -51,6 +110,8 @@ class OpportunityCandidate(BaseModel):
     source: str = "live_search"      # "live_search" | "user_provided" | "registry_booster"
     discovered_via: str = ""         # provider/model that found it
     raw_details: Optional[str] = None
+    found_in_queries: list[str] = Field(default_factory=list)  # Phase 2B: query themes that surfaced this candidate
+    candidate_id: Optional[str] = None   # Phase 2C: stable session-scoped id (never persisted)
 
 
 class VerifiedOpportunity(BaseModel):
@@ -61,6 +122,15 @@ class VerifiedOpportunity(BaseModel):
     claims: list[Claim] = Field(default_factory=list)
     fetch_status: Optional[int] = None
     verified_at: Optional[datetime] = None
+    # --- Phase 2C extensions ---
+    candidate_id: Optional[str] = None
+    source_classification: SourceClassification = SourceClassification.UNKNOWN
+    evidence: list[Evidence] = Field(default_factory=list)
+    unresolved: list[str] = Field(default_factory=list)     # categories looked for, not established
+    conflicts: list[str] = Field(default_factory=list)      # categories with CONFLICTING claims
+    stale_claims: list[str] = Field(default_factory=list)   # categories with STALE claims
+    resolution_note: Optional[str] = None                   # why official verification was/wasn't established
+    overall_status: str = "unverified"                      # verified|partially_verified|unverified|conflicting
 
 
 # --- profile / matching -----------------------------------------------------
@@ -272,5 +342,65 @@ class PreparationPriority(BaseModel):
     addresses_gap: Optional[str] = None  # must link to an identified gap
 
 
+# --- Phase 2B: SearchIntent + discovery contracts ----------------------------
+
+class SearchIntent(BaseModel):
+    """WHAT the Eyes should search for, derived from ProfileAnalysis.
+
+    Epistemic rule: every field must come from the profile. Unestablished
+    dimensions (geography, degree, funding...) stay None — never invented.
+    """
+    primary_goal: Optional[str] = None
+    target_degree: Optional[str] = None
+    target_fields: list[str] = Field(default_factory=list)
+    funding_requirement: Optional[str] = None
+    geography: Optional[str] = None          # only when explicitly supported
+    current_level: Optional[str] = None      # e.g. "final year BSc"
+    themes: list[str] = Field(default_factory=list)             # search themes
+    eligibility_signals: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)        # values only
+    signals_to_explore: list[str] = Field(default_factory=list)  # gaps worth exploring
+
+    @classmethod
+    def from_analysis(cls, analysis: "ProfileAnalysis") -> "SearchIntent":
+        sig = analysis.search_signals
+        goal = analysis.goals[0] if analysis.goals else None
+        if goal is None and (sig.target_degree or sig.target_field):
+            goal = " ".join(filter(None, [sig.target_degree, sig.target_field])) + " opportunities"
+        # split compound target fields ("ML/AI" -> ["ML/AI", "ML", "AI"]) and dedupe
+        raw_fields = [sig.target_field] if sig.target_field else []
+        raw_fields += [p.strip() for p in (sig.target_field or "").replace(",", "/").split("/") if p.strip()]
+        seen, target_fields = set(), []
+        for f in raw_fields:
+            if f not in seen:
+                seen.add(f)
+                target_fields.append(f)
+        constraints = [c.value for c in analysis.constraints if c.explicitly_stated]
+        return cls(
+            primary_goal=goal,
+            target_degree=sig.target_degree,
+            target_fields=target_fields[:4],
+            funding_requirement=sig.funding_requirement,
+            geography=sig.geography,
+            current_level=sig.level_of_study_detail,
+            eligibility_signals=[c.kind.value for c in analysis.constraints
+                                 if c.explicitly_stated][:5],
+            constraints=constraints[:5],
+            signals_to_explore=[g.area for g in analysis.profile_gaps
+                                if g.severity != "low"][:3],
+        )
+
+
+class DiscoveryStatus(str, Enum):
+    SUCCESS = "success"
+    PARTIAL = "partial"                  # some queries failed or were skipped
+    DEGRADED = "degraded"                # live search unavailable; user links only
+    BUDGET_EXHAUSTED = "budget_exhausted"
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
+    NO_CANDIDATES = "no_candidates"
+
+
 # resolve forward references
 ProfileAnalysis.model_rebuild()
+SearchIntent.model_rebuild()
+

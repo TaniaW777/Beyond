@@ -19,12 +19,15 @@ from .base import (DiscoveryProvider, DiscoveryResult, SearchQuotaExhaustedError
 _API_URL = "https://api.groq.com/openai/v1/chat/completions"
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeyondApp/0.1"
 
-_PROMPT = ("You are an opportunity-scout assistant. Using web search, find real, "
-           "currently-relevant opportunities matching: {q}. For EACH opportunity give: "
-           "name, host organization, official website URL, funding level, eligibility, "
-           "deadline. Mark any field you could not verify from the web as UNVERIFIED. "
-           "Flag anything that looks stale or discontinued. Only include what you found "
-           "on the web. Keep browsing brief.")
+_PROMPT = ("You are an opportunity-discovery assistant. Using web search, find REAL "
+           "opportunities matching: {q}. For EACH opportunity report only: exact program/"
+           "opportunity name, host organization, and the official (or most authoritative) "
+           "source URL. Add 1-2 sentences of raw context about what the page indicates. "
+           "If you saw funding, deadline or eligibility text, you may include it ONLY as "
+           "raw unverified context — do not present it as fact. Only include what you "
+           "actually found on the web; do not invent opportunities or URLs. Prefer "
+           "including lesser-known and university-department programs alongside famous "
+           "ones. Keep browsing brief.")
 
 
 class GroqSearchProvider(DiscoveryProvider):

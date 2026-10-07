@@ -198,3 +198,30 @@ Tests: 40/40 passing (mocked) + 1 live smoke (not in suite).
 - Tests: 46/46 mocked pass. Real-Groq integration (3 analysis calls, no search):
   all succeeded on gpt-oss-120b, ~13s wall each, valid strict JSON, no fabrication
   detected; correct fact/inference labeling; gaps→priorities linked. NOT in test suite.
+
+---
+
+# Phase 2B — Eyes: discovery (2026-10-07): COMPLETE (backend branch)
+
+SearchIntent contract, targeted query generation (7 theme families, per-run cap,
+dedupe-safe), multi-query discovery through the single existing GroqSearchProvider
+with Phase-B-boundary prompt (candidates only; funding/deadline text = unverified
+raw context), cross-query deduplication with provenance, explicit DiscoveryStatus,
+POST /api/discover (session + prior analysis required; session-only storage).
+74/74 tests (28 new Phase 2B). Live run: intent sensible, queries targeted, real
+search performed, candidate + provenance returned, mid-run 429 -> honest partial
+status, budget accounting 12,034/200,000 tokens. Phase 2C (verification) NOT started.
+
+---
+
+# Phase 2C — Verification (2026-10-07): COMPLETE (backend branch)
+
+Contracts (21 claim categories, Evidence, 9-way source classification, NOT_FOUND
+status), evidence-based classification + conservative official-source resolution,
+safe fetcher, page-text-grounded LLM extraction, deterministic claim evaluation
+(deadline/funding/eligibility rules, conflict preservation, staleness),
+VerificationService pipeline, POST /api/verify with stable session candidate ids
+assigned by /api/discover. 145/145 tests (71 new). Live validation (2 candidates):
+AIMS official page -> verbatim-quoted VERIFIED claims, fully_funded_indicated
+scope, STALE previous-cycle deadlines (correct); DSA unknown-domain -> claims
+capped UNVERIFIED, two CONFLICTING categories preserved. Phase 2D NOT started.
