@@ -74,3 +74,20 @@ FastAPI app (main.py)
 - Inference: ~10–15K tokens/full session → ~40–60 sessions/day across 3 models.
 - Discovery: ~1–2 full discovery runs/day → rationed queue; degraded state
   beyond that. See `phase0.5/DISCOVERY_DECISION.md`.
+
+## Phase 2A addendum — Brain output contract
+
+`ProfileAnalysis` (schemas.py) is simultaneously the Brain's output and the input
+contract for the later pipeline:
+
+  ProfileAnalysis.search_signals -> search-intent generation (Eyes)
+  ProfileAnalysis.user_evidence  -> matching engine (requirement vs evidence)
+  ProfileAnalysis.constraints   -> eligibility matching + search filters
+  ProfileAnalysis.profile_gaps  -> gap analysis + preparation advice
+  ProfileAnalysis.profile_uncertainties -> uncertainty surfacing
+
+Rules: inferred (non-literal) constraints carry explicitly_stated=false; signal
+fields that cannot be established stay null; unparseable LLM output falls to the
+next provider in the chain before a repair retry; persistent unparseability raises
+AnalysisError (no degraded/fabricated profile). None of the downstream layers are
+invoked in Phase 2A.

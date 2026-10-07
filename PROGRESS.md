@@ -166,3 +166,17 @@ full advisor chat, action planner.
 Next (Phase 2, pending approval): first vertical slice — profile → live
 discovery → official verification → requirement/evidence comparison → gap
 analysis → preparation advice.
+
+---
+
+# Phase 2A — Brain: profile analysis (2026-10-07): COMPLETE
+
+Amendment-compliant output contract implemented in `backend/app/analysis/profile_analyzer.py`
++ schemas: user_evidence / goals / constraints (typed, inferred-flagged) / profile_gaps /
+profile_uncertainties / search_signals (null = not establishable, never guessed).
+Endpoint: POST /api/profile/analyze (session-scoped, stored in session only),
+GET /api/session/{id}/analysis. LLM chain gained provider exclusion so unparseable
+output falls to the next provider, then a repair retry. Live-validated on
+gpt-oss-120b: amendment's example profile yields exactly the required signals.
+NOT built (per amendment): search, verification, requirement extraction, matching engine.
+Tests: 40/40 passing (mocked) + 1 live smoke (not in suite).

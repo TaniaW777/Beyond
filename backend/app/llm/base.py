@@ -69,9 +69,12 @@ class LLMChain:
         self.providers = providers
 
     def complete(self, messages: list[dict], *, temperature: float = 0.3,
-                 max_tokens: int = 2000, json_mode: bool = False) -> LLMResponse:
+                 max_tokens: int = 2000, json_mode: bool = False,
+                 exclude: set[str] | None = None) -> LLMResponse:
         trail: list[str] = []
         for p in self.providers:
+            if exclude and p.name in exclude:
+                continue
             if not p.available():
                 trail.append(f"{p.name}: not configured")
                 continue

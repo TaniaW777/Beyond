@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .config import ConfigError, load_settings
+from .analysis.profile_analyzer import AnalysisError, ProfileAnalyzer
 from .discovery.base import DiscoveryService
 from .discovery.groq_search import GroqSearchProvider
 from .llm.base import QuotaExhaustedError
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"])
 
 llm_chain = build_chain_from_config(settings.llm_chain, settings.groq_api_key)
+analyzer = ProfileAnalyzer(llm_chain)
 discovery = DiscoveryService(
     primary=GroqSearchProvider(settings.groq_api_key,
                                token_budget=settings.discovery_token_budget)
@@ -58,9 +60,40 @@ class ProfileIn(BaseModel):
     constraints: list[str] = []
 
 
-class MatchRequest(BaseModel):
-    requirements: list[Requirement]
-    profile: ProfileIn
+class AnalyzeProfileRequest(BaseModel):
+    session_id: str
+    profile_text: str
+
+
+# --- Phase 2A: Brain — profile analysis -------------------------------------
+# The output contract (evidence/goals/constraints/gaps/uncertainties/search
+# signals) is designed as the input for the later Eyes -> Verification ->
+# Matching pipeline; none of those layers are invoked here.
+
+@app.post("/api/profile/analyze")
+def analyze_profile(req: AnalyzeProfileRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    try:
+        analysis = analyzer.analyze(req.profile_text)
+    except AnalysisError as e:
+        raise HTTPException(503, f"profile analysis unavailable: {e}")
+    # session-only storage; analysis dies with the session
+    session.data["profile"] = analysis.model_dump(mode="json")
+    return analysis.model_dump(mode="json")
+
+
+@app.get("/api/session/{session_id}/analysis")
+def get_analysis(session_id: str) -> dict:
+    session = sessions.get(session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    analysis = session.data.get("profile")
+    if analysis is None:
+        raise HTTPException(404, "no profile analysis in this session")
+    return analysis
+
 
 
 @app.get("/health")
@@ -96,6 +129,11 @@ def status() -> dict:
         "active_sessions": sessions.count(),
         "verification": {"provider": verifier.name},
     }
+
+
+class MatchRequest(BaseModel):
+    requirements: list[Requirement]
+    profile: ProfileIn
 
 
 @app.post("/api/match")

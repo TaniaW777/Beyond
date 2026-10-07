@@ -41,3 +41,26 @@ def test_match_endpoint(client):
             "goals": [], "constraints": []}})
     assert r.status_code == 200
     assert r.json()["assessments"][0]["status"] == "potential_match"
+
+
+def test_profile_analyze_endpoint_stores_in_session(client, monkeypatch):
+    import backend.app.main as m
+    from backend.tests.fakes import FakeLLM
+    from backend.app.llm.base import LLMChain
+    monkeypatch.setattr(m.analyzer, "chain", LLMChain([FakeLLM("fake", content='{"narrative_summary": "x", "search_signals": {}}')]))
+    sid = client.post("/api/session").json()["session_id"]
+    r = client.post("/api/profile/analyze",
+                    json={"session_id": sid, "profile_text": "CS student"})
+    assert r.status_code == 200
+    assert r.json()["provider"] == "fake"
+    # retrievable while session alive
+    assert client.get(f"/api/session/{sid}/analysis").status_code == 200
+    # gone after deletion — nothing persists beyond the session
+    client.delete(f"/api/session/{sid}")
+    assert client.get(f"/api/session/{sid}/analysis").status_code == 404
+
+
+def test_profile_analyze_requires_valid_session(client, monkeypatch):
+    r = client.post("/api/profile/analyze",
+                    json={"session_id": "bogus", "profile_text": "x"})
+    assert r.status_code == 404

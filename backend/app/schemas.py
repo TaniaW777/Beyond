@@ -104,3 +104,66 @@ class MatchAssessment(BaseModel):
     # every uncertain assessment must eventually resolve to: verify official rules,
     # or gather the missing evidence
     action_needed: Optional[str] = None
+
+
+# --- Phase 2A: Brain profile analysis contract ------------------------------
+#
+# This is the output contract of profile analysis AND the input contract for the
+# future Eyes -> Verification -> Matching pipeline. Every section below exists so
+# later layers never have to re-derive or discard information:
+#   evidence            -> feeds the matching engine (requirement vs evidence)
+#   constraints         -> feed both search intent and eligibility matching
+#   gaps/uncertainties  -> feed gap analysis and preparation advice
+#   search_signals      -> feed search-intent generation for the Eyes layer
+
+class ConstraintKind(str, Enum):
+    GRADUATION_TIMING = "graduation_timing"
+    FUNDING_REQUIREMENT = "funding_requirement"
+    GEOGRAPHIC_PREFERENCE = "geographic_preference"
+    DEGREE_PREFERENCE = "degree_preference"
+    OTHER = "other"
+
+
+class ProfileConstraint(BaseModel):
+    kind: ConstraintKind
+    value: str
+    explicitly_stated: bool = True   # False = inferred by the analyzer, flagged
+
+
+class ProfileGap(BaseModel):
+    """Missing/weak evidence that may later affect eligibility or competitiveness."""
+    area: str
+    why_it_matters: str
+    severity: str = "medium"         # low | medium | high
+
+
+class ProfileUncertainty(BaseModel):
+    """Information that cannot currently be established from what the user gave."""
+    point: str
+    how_to_resolve: str
+
+
+class SearchSignals(BaseModel):
+    """Structured signals that will later drive what the Eyes search for.
+    None means 'not establishable from the profile' — never guess."""
+    current_field: Optional[str] = None
+    target_field: Optional[str] = None
+    expected_graduation: Optional[str] = None
+    target_degree: Optional[str] = None
+    funding_requirement: Optional[str] = None
+    geography: Optional[str] = None
+    level_of_study_detail: Optional[str] = None
+    additional: dict[str, str] = Field(default_factory=dict)
+
+
+class ProfileAnalysis(BaseModel):
+    """The Brain's structured output for one user profile."""
+    narrative_summary: str = ""
+    user_evidence: list[EvidenceItem] = Field(default_factory=list)
+    goals: list[str] = Field(default_factory=list)
+    constraints: list[ProfileConstraint] = Field(default_factory=list)
+    profile_gaps: list[ProfileGap] = Field(default_factory=list)
+    profile_uncertainties: list[ProfileUncertainty] = Field(default_factory=list)
+    search_signals: SearchSignals = Field(default_factory=SearchSignals)
+    provider: str = ""               # which LLM produced this (provenance)
+    analyzed_at: Optional[datetime] = None
