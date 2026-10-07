@@ -71,7 +71,7 @@ def funding_fit_of(rows: list[RequirementMatch], v: VerifiedOpportunity) -> Fund
         return FundingFit.NO_FUNDING_EVIDENCE
     if claim.status == ClaimStatus.CONFLICTING:
         return FundingFit.CONFLICTING_FUNDING
-    val = " ".join((claim.value or "") + " " + (claim.quote or "")).lower()
+    val = ((claim.value or "") + " " + (claim.quote or "")).lower()
     if frow and frow.status == RequirementStatus.SUPPORTED and "full" in val:
         return FundingFit.FULLY_FUNDED_INDICATED
     if any(w in val for w in ("tuition", "stipend", "living", "travel", "accommodation")):
@@ -102,7 +102,7 @@ def actionability_of(rows: list[RequirementMatch]) -> ActionabilityStatus:
         return ActionabilityStatus.ACTIONABLE
     if drow.status == RequirementStatus.CONTRADICTED:
         return ActionabilityStatus.EXPIRED_PREP_TARGET
-    if "conflict" in drow.explanation:
+    if "conflict" in drow.explanation or "never silently resolved" in drow.explanation:
         return ActionabilityStatus.CONFLICTING_DATES
     return ActionabilityStatus.UNKNOWN_TIMING
 

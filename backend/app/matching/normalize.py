@@ -63,6 +63,10 @@ _LEVELS = {"bachelor": {"bachelor", "bsc", "b.sc", "beng", "ba", "undergraduate"
            "phd": {"phd", "doctorate", "doctoral", "dphil"}}
 
 
+_MONTH_NAMES = "january|february|march|april|may|june|july|august|september|october|november|december"
+_MONTH_NUMBERS = {m: i + 1 for i, m in enumerate(_MONTH_NAMES.split("|"))}
+
+
 def norm_text(s: str) -> str:
     return " ".join(_WORD.findall((s or "").lower()))
 
@@ -98,6 +102,16 @@ def _tokens_in(tokens: set[str], group: set[str], full: str) -> bool:
     if any(t in group for t in tokens):
         return True
     return full in group
+
+
+def month_year(text: str) -> tuple[int, int] | None:
+    """Parse 'Month YYYY' (day-less) precision from text. Used only for
+    order-of-magnitude date comparisons; exact dates still need days."""
+    import re
+    m = re.search(rf"({_MONTH_NAMES})[.,]?\s+(\d{{4}})", text or "", re.I)
+    if not m:
+        return None
+    return int(m.group(2)), _MONTH_NUMBERS[m.group(1).lower()]
 
 
 def level_of(text: str) -> str | None:

@@ -16,7 +16,7 @@ from ..schemas import (Claim, ClaimCategory, ClaimStatus, ProfileAnalysis,
                        utcnow)
 from ..verification.claims import parse_exact_date
 from .normalize import (country_excluded, country_in_region, field_relatedness,
-                        level_of, norm_text, region_of)
+                        level_of, month_year, norm_text, region_of)
 
 
 def _claim(v: VerifiedOpportunity, cat: ClaimCategory) -> Claim | None:
@@ -226,24 +226,30 @@ class RequirementMatcher:
             return _row("graduation_timing", "expected graduation not established",
                         RequirementStatus.UNKNOWN,
                         "profile has no expected graduation date")
-        grad_date = parse_exact_date(grad)
-        req_date = (parse_exact_date(claim.value or "")
-                    or parse_exact_date(claim.quote or "")) if claim else None
+        grad_date = parse_exact_date(grad) or month_year(grad)
+        req_date = ((parse_exact_date(claim.value or "")
+                     or parse_exact_date(claim.quote or "")
+                     or month_year(claim.value or "")
+                     or month_year(claim.quote or "")) if claim else None)
         if claim is None or req_date is None:
             return _row("graduation_timing", "no dated academic requirement",
                         RequirementStatus.UNKNOWN,
                         f"expected graduation {grad} cannot be compared: opportunity "
                         "carries no dated requirement",
                         profile_side=grad, claim=claim)
-        if grad_date and grad_date <= req_date:
+        def _key(d):
+            if isinstance(d, tuple):
+                return (d[0], d[1], 15)      # month-year precision
+            return (d.year, d.month, d.day)
+        if grad_date and _key(grad_date) <= _key(req_date):
             return _row("graduation_timing", claim.value, RequirementStatus.SUPPORTED,
-                        f"expected graduation ({grad}) precedes required date "
-                        f"({req_date.isoformat()})",
+                        f"expected graduation ({grad}) precedes the required timing "
+                        f"({req_date})",
                         profile_side=grad, claim=claim)
         if grad_date:
             return _row("graduation_timing", claim.value, RequirementStatus.CONTRADICTED,
-                        f"expected graduation ({grad}) is after required date "
-                        f"({req_date.isoformat()})",
+                        f"expected graduation ({grad}) is after the required timing "
+                        f"({req_date})",
                         profile_side=grad, claim=claim)
         return _row("graduation_timing", claim.value, RequirementStatus.UNKNOWN,
                     "graduation timing could not be parsed to exact dates on both sides",
