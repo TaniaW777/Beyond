@@ -1,0 +1,76 @@
+# Beyond Architecture (Phase 1 foundation)
+
+Two capabilities, strictly separated, able to work together:
+
+- **Brain** — LLM inference (profile analysis, matching, reasoning, recommendations)
+- **Eyes** — dynamic web discovery (finding real opportunities)
+
+## Component map
+
+```
+FastAPI app (main.py)
+ ├── LLMChain (llm/)                     BRAIN
+ │    GroqProvider:openai/gpt-oss-120b   ← primary (quality-validated)
+ │    GroqProvider:openai/gpt-oss-20b
+ │    GroqProvider:qwen/qwen3.8-27b
+ │    [future: Cloudflare, OpenRouter — add class + chain entry, no app changes]
+ ├── DiscoveryService (discovery/)       EYES
+ │    GroqSearchProvider (browser_search, budget-guarded)
+ │    UserLinksSource (user-provided links, honestly labeled)
+ │    → explicit degraded state when live search unavailable
+ ├── HttpFetchVerifier (verification/)   TRUST
+ │    candidate → fetch official page → claims stay UNVERIFIED until quote-backed
+ └ └─ matching (matching/)               INTELLIGENCE
+      requirement × evidence → match / potential_match / gap / uncertain /
+      missing_evidence, each with reason + action_needed
+```
+
+## Decision records
+
+1. **One LLM abstraction, provider-specific code only inside provider classes.**
+   The chain is config-driven (`LLM_CHAIN` env); unknown provider entries fail
+   fast at startup. Failover semantics: 429/unavailable → next provider; whole
+   chain exhausted → `QuotaExhaustedError` → the honest "capacity exhausted" UX.
+   Cloudflare/OpenRouter are intentionally NOT wired (not quality-tested; no keys).
+
+2. **No invented search fallback.** Only Groq browser search is wired. On quota
+   exhaustion the system enters an explicit degraded state (user links only,
+   `degraded: true` + reason). Every candidate carries `source`
+   (live_search | user_provided | registry_booster) so cached data can never be
+   presented as fresh.
+
+3. **Discovery budget guard.** The provider tracks estimated tokens spent and
+   refuses before over-spending (Groq's 200K/day is a rolling window — measured).
+
+4. **Verification is mandatory downstream.** Discovery results are candidates,
+   never facts. Phase 1 implements retrieval + source classification
+   (official/secondary/unknown); quote-backed claim extraction is Phase 2. Nothing
+   is ever promoted from UNVERIFIED without a verbatim quote.
+
+5. **Sessions are memory + TTL + process lifetime.** No DB, no accounts, no
+   persistence of profiles/chats. We claim nothing stronger than the code does.
+
+6. **User data never goes to untested fallback providers** — only Groq is wired,
+   and untested tiers will be added behind explicit config gates; sensitive data
+   calls will stay on validated providers.
+
+7. **Deterministic matcher first.** Date-based requirement matching is plain,
+   auditable code (matching the spec example). Non-date requirements honestly
+   return `uncertain` until the LLM-assisted matcher exists (Phase 2+).
+
+8. **Secrets**: environment variables only; never logged, never serialized;
+   `/api/status` exposes configuration shape, not values. A browser-like
+   User-Agent is mandatory on Groq calls (measured: Cloudflare 1010 otherwise).
+
+## Privacy enforcement points
+
+- `sessions.py` — the only place user data lives; TTL sweep; process-local.
+- No endpoint persists or logs profile contents.
+- `.gitignore` excludes `.env` and experiment artifacts that may contain fetched
+  personal-adjacent content.
+
+## Capacity reality (measured, phase 0.5)
+
+- Inference: ~10–15K tokens/full session → ~40–60 sessions/day across 3 models.
+- Discovery: ~1–2 full discovery runs/day → rationed queue; degraded state
+  beyond that. See `phase0.5/DISCOVERY_DECISION.md`.

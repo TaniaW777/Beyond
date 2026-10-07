@@ -1,0 +1,168 @@
+# BEYOND — Phase 0: Dynamic Discovery Feasibility Experiment
+
+**Date of experiments:** 2026-10-05 · **Cost:** $0 · **Accounts created:** none
+
+## Objective
+
+Determine whether Beyond can (a) obtain compliant zero-cost web-search access,
+(b) discover real, lesser-known opportunities beyond any predefined registry,
+(c) retrieve their official pages, and (d) extract accurate, quote-backed details.
+
+---
+
+## Existing Findings (carried from prior phases; repo was empty at start)
+
+- Google Custom Search JSON API: 100 free queries/day documented; needs user-created
+  API key + engine ID (no card per docs). NOT execution-verified by the agent
+  (agent cannot create accounts) — this phase's key remaining unknown.
+- Cloudflare Workers AI 10k Neurons/day; Groq free tier no-card; Render free 750h/mo.
+- Prior fetch tests: 4/6 from-memory official URLs 404'd; DDG html endpoint serves CAPTCHA.
+
+## Search Access (tested this phase)
+
+| Mechanism | Result | Verdict |
+|---|---|---|
+| GDELT DOC API (keyless) | HTTP 429 on 4/4 attempts incl. after pauses | Unusable from this egress IP |
+| DuckDuckGo html | Anti-bot CAPTCHA (prior test) | Rejected (blocked + ToS) |
+| Common Crawl CDX | Works (correct collection id `CC-MAIN-2026-39`), keyless | URL lookup only — **not keyword search** |
+| Internet Archive CDX | Works, keyless | URL lookup only — not discovery |
+| Wikipedia/Wikidata API | Works: "Ashinaga" → entity Q11257394 → P856 official site | **Org→official-domain tracing works, free** |
+| Domain robots.txt + sitemap.xml | Works (helsinki.fi); sitemaps are nested indexes | Page-location on a known domain, compliant |
+| Mojeek API | Paid only | Rejected |
+| Google CSE / Brave | Require user-created keys; not testable by agent | **Pending user action** |
+
+**Conclusion:** no keyless, compliant, keyword-search API exists. Google CSE
+(100 q/day free) remains the only viable discovery backbone; its real access must
+be verified with a user-created key.
+
+## Experiment Setup
+
+**Test profile (fixture, no storage):** Kenyan BSc-CS final-year student, strong
+grades, hackathon win, TA experience; goal = fully funded Master's in AI/ML/data
+science abroad; needs tuition + living costs; open to scholarships, fellowships,
+summer schools.
+
+**Reference set (baseline research, kept out of queries):**
+1. AIMS Master's scholarships / AI for Science Master's (Google DeepMind) — aims-network.org, ai.aims.ac.za
+2. Stellenbosch University DeepMind postgraduate scholarships — sun.ac.za (news page)
+3. AI4D scholarships (IDRC/ACTS) — ai4d.acts-net.org
+4. VLIR-UOS ICP Connect scholarships — vliruos.be
+5. Data Science Africa summer school/fellowships — datascienceafrica.org
+
+**Discovery execution note (important):** queries were profile-derived and never
+named the organizations. The search *provider* was the orchestrating agent's
+Google-backed web-search tool used as a **stand-in for the Google CSE API**
+(because a CSE key requires user account creation). Pipeline steps after search
+(query → triage → official-page identification → HTTP fetch → extraction) were
+executed for real with curl/Python. 8 search calls ≈ 20–30 CSE-query equivalents.
+
+## Measured Results
+
+### A. Discovery recall: **4/5** (target ≥3)
+- AIMS/AMMI/AI-for-Science: found organically (aggregators + official aims links).
+- Stellenbosch DeepMind: found via news/aggregator mentions.
+- VLIR-UOS: found (aggregators; official domain identifiable via tracing).
+- DSA summer school: found, **with direct official URL in results**.
+- AI4D: NOT found organically (only surfaced as a search-assistant suggestion) → not counted.
+
+### B. Discovery breadth: **pass**
+Results spanned ~15 domains; the large majority were aggregator/unknown domains
+(applykite, scholardigger, mastersportal, learnviahub, scholar.africa,
+globalsouthopportunities, ai-4ai.org…) — none in any predefined registry.
+
+### C. Official-page retrieval: **3/5 reference opportunities retrieved from official sources** (target ≥2)
+- datascienceafrica.org/dsa-summer-schools/summer-school-2026 — HTTP 200, 2.6s
+- vliruos.be/en/scholarships — HTTP 200, 2.6s (funding + eligibility + cycle info server-rendered)
+- ai.aims.ac.za + aims-network.org — HTTP 200 both
+- Stellenbosch: exact current official page NOT resolved (only a 2021 news item on
+  www0.sun.ac.za; programme may be discontinued) → **failure case, honestly recorded**
+- AI4D: n/a (not recalled)
+
+### D/E. Extraction & verification: **2–3/5 with quote-backed key details** (target ≥2)
+Verbatim quotes extracted from fetched official pages:
+- VLIR-UOS funding: "VLIRUOS ICP Connect scholarships cover tuition fees, travel,
+  insurance and living expenses"; eligibility: "applicants from 29 eligible
+  countries in Africa, Asia and Latin America"; cycle: "call … open in mid-November 2026".
+- AIMS funding: "fully funded scholarships covering tuition, accommodation, meals, and travel".
+- AIMS AI-for-Science deadline: "deadline for the first round of the application
+  process is 11:59 PM SAST on 6 March 2026"; eligibility: "open to students from across Africa".
+- DSA deadline: "Application is open from: 26 Jan 2026 - March 15th 2026".
+- DSA funding: NOT stated on page → must be labeled **unverified** (correct behavior demonstrated).
+- **Zero fabricated claims** — everything marked verified has a fetched-source quote.
+
+### F. Resource consumption
+- Search: ~20–30 CSE-equivalent queries (fits 100/day → ~3–4 full runs/day).
+- AI inference: extraction performed by the orchestrating model; **provider quota
+  (Cloudflare/Groq) NOT exercised** — no account creatable by agent.
+- Fetches: 4/4 official pages OK, 1.7–2.6s each, total wall-clock of experiment <10 min.
+
+### G. Failure analysis
+- GDELT throttle (IP-based) — do not depend on it.
+- Aggregators dominate rankings; official pages often rank below them → the
+  pipeline needs an explicit official-domain tracing step (Wikidata + domain
+  heuristics + sitemap search) rather than trusting rank 1.
+- Old news pages can outrank current programme pages (Stellenbosch) → date/context
+  checks required; some discovered programs may be defunct.
+- Some sites are JS-heavy (ai.aims.ac.za served only 3.1k chars of text — thin but
+  sufficient here; others may not be).
+- Link rot confirmed again (prior phase: 4/6 dead from-memory URLs).
+
+## Zero-Budget Assessment
+- Works free, verified: fetching, extraction, Wikidata tracing, CC/IA CDX lookups,
+  static hosting of the pipeline itself.
+- Works free but user-gated: Google CSE (key creation, free, no card per docs),
+  Cloudflare Workers AI / Groq (account creation).
+- Not achievable free: dependable multi-user search volume; guaranteed availability.
+
+## Remaining Unknowns
+1. **Google CSE real access** with a fresh project (activation flow, no-card
+   confirmation, actual query execution) — agent could not create accounts.
+2. Free-inference provider quota behavior under real Beyond-session load.
+3. Extraction accuracy of a *small* model (Qwen3-8B class) vs. the orchestrating
+   model used here.
+4. Recall on truly long-tail opportunities (this reference set was mid-tail;
+   n=5 is a small sample and the search leg was simulated, not CSE-native).
+
+## Recommendation: **CONDITIONAL GO**
+The full pipeline (query → discovery → official-page tracing → retrieval →
+quote-backed extraction → unverified labeling) demonstrably works end-to-end at
+$0. The single blocking uncertainty is executable access to a free search API,
+which only the account owner (the user) can verify. Condition: user creates a
+Google CSE key (free, ~10 minutes) and we re-run this exact experiment against
+the live API before building the four features.
+
+## Next Steps
+1. User creates Google account → Programmable Search engine ("search entire web")
+   + API key; share nothing into source control.
+2. Re-run this experiment against live CSE (same reference set, same queries).
+3. If recall ≥3/5 holds: begin Phase 1 (backend skeleton + discovery service).
+
+## Status
+- [x] Repository inspected (empty)
+- [x] Keyless search-access tests
+- [x] Reference set (5 opportunities)
+- [x] Discovery run (recall 4/5, breadth pass)
+- [x] Retrieval + quote-backed extraction (3/5, 2–3 with quotes)
+- [x] Success-criteria evaluation → CONDITIONAL GO
+
+---
+
+# Phase 1 — Foundation (2026-10-06): COMPLETE, awaiting approval
+
+Built (see docs/ARCHITECTURE.md): FastAPI backend with config/env validation,
+session-only in-memory storage (TTL, no persistence), LLM provider abstraction
+with failover chain (Groq gpt-oss-120b → 20b → qwen3.8-27b wired; Cloudflare/
+OpenRouter slots designed but deliberately unwired), discovery provider
+abstraction (Groq browser search with token-budget guard + user-links source +
+explicit degraded state), verification abstraction (HTTP fetch + source
+classification; quote-backed extraction = Phase 2), deterministic date-based
+requirement/evidence matcher, minimal frontend stub. 32/32 tests pass (all
+mocked). Git initialized, secrets excluded.
+
+Intentionally NOT built: full discovery workflow, opportunity database, auth,
+payments, analytics, background monitoring, weekly reports, agent orchestration,
+full advisor chat, action planner.
+
+Next (Phase 2, pending approval): first vertical slice — profile → live
+discovery → official verification → requirement/evidence comparison → gap
+analysis → preparation advice.
