@@ -39,7 +39,7 @@ _COVERAGE = {
     "living_support": re.compile(r"living (expenses|costs|stipend|allowance)|"
                                  r"monthly (stipend|allowance)|maintenance", re.I),
     "travel_support": re.compile(r"travel|flight|airfare|return ticket", re.I),
-    "accommodation": re.compile(r"accommodation|housing|residence", re.I),
+    "accommodation": re.compile(r"accommodation|housing|residen", re.I),
 }
 _FULLY_FUNDED_RE = re.compile(r"fully[ -]?funded|full(?:ly)? (scholarship|funding)|"
                               r"covers (tuition.{0,40}?(and|plus).{0,40}?(living|accommodation))", re.I | re.S)
@@ -163,8 +163,7 @@ def evaluate_drafts(drafts: list[EvidenceDraft],
             scope = classify_funding_scope(d.value + " " + d.snippet)
             base["note"] = ((base.get("note") or "") + f" [funding scope: {scope}]").strip()
 
-        if not d.explicit and status == ClaimStatus.VERIFIED:
-            status = ClaimStatus.UNVERIFIED
+        if not d.explicit and official:
             base["note"] = ((base.get("note") or "") +
                             " [implied but not explicitly stated — kept unverified]").strip()
 
@@ -196,7 +195,7 @@ def merge_claim_sets(claim_sets: Iterable[list[Claim]]) -> list[Claim]:
                 qualifiers=sorted({q for c in group for q in c.qualifiers}),
                 evidence_ids=sorted({e for c in group for e in c.evidence_ids}),
                 note="conflicting values preserved: " +
-                     " vs ".join(sorted(all_vals))[:300]))
+                     " vs ".join(sorted({c.value for c in group if c.value}))[:300]))
         else:
             # keep the strongest status present; keep all evidence ids
             best = max(group, key=lambda c: _rank(c.status))

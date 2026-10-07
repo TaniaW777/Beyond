@@ -211,3 +211,17 @@ POST /api/discover (session + prior analysis required; session-only storage).
 74/74 tests (28 new Phase 2B). Live run: intent sensible, queries targeted, real
 search performed, candidate + provenance returned, mid-run 429 -> honest partial
 status, budget accounting 12,034/200,000 tokens. Phase 2C (verification) NOT started.
+
+---
+
+# Phase 2C — Verification (2026-10-07): COMPLETE (backend branch)
+
+Contracts (21 claim categories, Evidence, 9-way source classification, NOT_FOUND
+status), evidence-based classification + conservative official-source resolution,
+safe fetcher, page-text-grounded LLM extraction, deterministic claim evaluation
+(deadline/funding/eligibility rules, conflict preservation, staleness),
+VerificationService pipeline, POST /api/verify with stable session candidate ids
+assigned by /api/discover. 145/145 tests (71 new). Live validation (2 candidates):
+AIMS official page -> verbatim-quoted VERIFIED claims, fully_funded_indicated
+scope, STALE previous-cycle deadlines (correct); DSA unknown-domain -> claims
+capped UNVERIFIED, two CONFLICTING categories preserved. Phase 2D NOT started.
