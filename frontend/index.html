@@ -3,38 +3,102 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Beyond — foundation</title>
+  <title>Beyond — Brain test</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 3rem auto;
-           padding: 0 1rem; color: #1a202c; background: #f7fafc; }
-    h1 { font-size: 1.4rem; } code { background: #edf2f7; padding: .1rem .3rem; }
-    .card { background: white; border: 1px solid #e2e8f0; border-radius: 8px;
-            padding: 1rem 1.25rem; margin: 1rem 0; }
-    .ok { color: #276749; } .err { color: #9b2c2c; }
-    button { padding: .4rem 1rem; border-radius: 6px; border: 1px solid #cbd5e0;
-             background: #fff; cursor: pointer; }
+    body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 2rem auto;
+           padding: 0 1rem; background: #f7fafc; color: #1a202c; }
+    h1 { font-size: 1.3rem; }
+    fieldset { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+               margin: 1rem 0; padding: 1rem; }
+    label { display: block; font-size: .8rem; margin-top: .6rem; color: #4a5568; }
+    input, textarea { width: 100%; padding: .4rem; border: 1px solid #cbd5e0;
+                      border-radius: 5px; font: inherit; box-sizing: border-box; }
+    textarea { min-height: 4rem; }
+    button { margin-top: 1rem; padding: .5rem 1.4rem; border-radius: 6px;
+             border: 1px solid #cbd5e0; background: #fff; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: wait; }
+    pre { background: #1a202c; color: #a7f3d0; padding: 1rem; border-radius: 8px;
+          overflow: auto; max-height: 32rem; font-size: .78rem; white-space: pre-wrap; }
+    .err { color: #9b2c2c; }
+    .hint { font-size: .75rem; color: #718096; }
   </style>
 </head>
 <body>
-  <h1>Beyond <span style="font-weight:400">— see further, go further</span></h1>
-  <p>Phase 1 foundation. The real UI arrives with the first vertical slice.</p>
-  <div class="card">
-    <p>Backend: <code id="backend-url">http://127.0.0.1:8000</code></p>
-    <button id="check">Check backend status</button>
-    <pre id="out" style="white-space:pre-wrap">not checked yet</pre>
-  </div>
+  <h1>Beyond — Brain test interface (Phase 2A)</h1>
+  <p class="hint">Minimal harness to test profile analysis. Not the final product.
+     Profile lives in this browser session only.</p>
+
+  <fieldset id="form">
+    <legend>Profile</legend>
+    <label>Current degree / program <input id="current_degree_program" placeholder="BSc Computer Science" /></label>
+    <label>University <input id="university_institution" placeholder="University of Nairobi" /></label>
+    <label>Expected graduation <input id="expected_graduation_date" placeholder="July/August 2027" /></label>
+    <label>Country <input id="country" placeholder="Kenya" /></label>
+    <label>Field of study <input id="field_of_study" placeholder="Computer Science" /></label>
+    <label>Technical skills (comma-separated) <input id="technical_skills" placeholder="Python, TensorFlow" /></label>
+    <label>Projects (one per line) <textarea id="projects"></textarea></label>
+    <label>Work / internship experience <textarea id="work_internship_experience"></textarea></label>
+    <label>Leadership / community experience <textarea id="leadership_community_experience"></textarea></label>
+    <label>Achievements / awards (one per line) <textarea id="achievements_awards"></textarea></label>
+    <label>Career goals (one per line) <textarea id="career_goals"></textarea></label>
+    <label>Target degree <input id="target_degree" placeholder="Master's" /></label>
+    <label>Target fields (comma-separated) <input id="target_fields_specializations" placeholder="ML/AI" /></label>
+    <label>Preferred locations (comma-separated) <input id="preferred_study_locations" /></label>
+    <label>Funding requirements <input id="funding_requirements" placeholder="Fully funded (tuition + living)" /></label>
+    <label>Personal story / background <textarea id="personal_story_background"></textarea></label>
+    <label>Research experience <textarea id="research_experience"></textarea></label>
+    <button id="submit">Analyze profile</button>
+    <span id="status"></span>
+  </fieldset>
+
+  <fieldset>
+    <legend>Structured profile analysis</legend>
+    <pre id="out">submit a profile to see the Brain's analysis</pre>
+  </fieldset>
+
   <script>
-    const out = document.getElementById("out");
-    document.getElementById("check").onclick = async () => {
+    const API = "http://127.0.0.1:8000";
+    const $ = id => document.getElementById(id);
+    const lines = v => (v || "").split("\n").map(s => s.trim()).filter(Boolean);
+    const commas = v => (v || "").split(",").map(s => s.trim()).filter(Boolean);
+    let sessionId = sessionStorage.getItem("beyond_session") || null;
+
+    $("submit").onclick = async () => {
+      const btn = $("submit"); btn.disabled = true; $("status").textContent = " analyzing…";
+      const profile = {
+        current_degree_program: $("current_degree_program").value || null,
+        university_institution: $("university_institution").value || null,
+        expected_graduation_date: $("expected_graduation_date").value || null,
+        country: $("country").value || null,
+        field_of_study: $("field_of_study").value || null,
+        technical_skills: commas($("technical_skills").value),
+        projects: lines($("projects").value),
+        work_internship_experience: $("work_internship_experience").value || null,
+        leadership_community_experience: $("leadership_community_experience").value || null,
+        achievements_awards: lines($("achievements_awards").value),
+        career_goals: lines($("career_goals").value),
+        target_degree: $("target_degree").value || null,
+        target_fields_specializations: commas($("target_fields_specializations").value),
+        preferred_study_locations: commas($("preferred_study_locations").value),
+        funding_requirements: $("funding_requirements").value || null,
+        personal_story_background: $("personal_story_background").value || null,
+        research_experience: $("research_experience").value || null,
+      };
       try {
-        const health = await fetch("http://127.0.0.1:8000/health").then(r => r.json());
-        const status = await fetch("http://127.0.0.1:8000/api/status").then(r => r.json());
-        out.className = "ok";
-        out.textContent = JSON.stringify({health, status}, null, 2);
+        const r = await fetch(`${API}/api/profile`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, profile })
+        });
+        const body = await r.json();
+        if (!r.ok) throw new Error(JSON.stringify(body.detail || body));
+        sessionId = body.session_id;
+        sessionStorage.setItem("beyond_session", sessionId);
+        $("out").textContent = JSON.stringify(body.analysis, null, 2);
+        $("status").textContent = " done";
       } catch (e) {
-        out.className = "err";
-        out.textContent = "Backend unreachable: " + e;
-      }
+        $("out").textContent = "";
+        $("status").innerHTML = `<span class="err"> failed: ${e}</span>`;
+      } finally { btn.disabled = false; }
     };
   </script>
 </body>

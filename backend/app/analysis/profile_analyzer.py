@@ -1,16 +1,19 @@
-"""Phase 2A — Brain: profile analysis.
+"""Phase 2A — Brain: profile analysis (structured input → sections A–J).
 
-Turns free-text user input into a structured ProfileAnalysis whose contract is
-the amendment's requirement: preserve user evidence, goals, constraints, gaps,
-uncertainties, and search-relevant signals for the later Eyes -> Verification ->
-Matching pipeline. This module does NOT search, verify, or match.
+Contract: see schemas.ProfileInput / ProfileAnalysis. The analyzer's job is to
+be accurate → evidence-based → useful → honest about uncertainty. It must never
+fabricate degrees, grades, projects, leadership, awards, publications, work,
+skills, scholarships, or achievements. Missing information is reported as
+"not provided" / "insufficient evidence", never guessed.
 
-Honesty rules enforced here:
-- Only information the user actually provided or that is directly inferable may
-  appear as explicitly_stated=True; anything inferred is flagged.
-- Unknown signal fields stay null — the analyzer never guesses.
-- If the LLM returns unparseable output after a repair attempt, we fail loudly
-  (AnalysisError) rather than degrade to a fabricated profile.
+Output discipline:
+- every strength/capability carries basis ∈ fact | inference | unknown and
+  evidence_refs pointing at ProfileInput field names;
+- inferred skills are labeled inference, never presented as facts;
+- every gap explains why it matters; every preparation priority links to a gap.
+
+Not implemented here (Phase 2B+): search, verification, requirement extraction,
+matching.
 """
 from __future__ import annotations
 
@@ -20,45 +23,65 @@ import re
 from pydantic import ValidationError
 
 from ..llm.base import LLMChain, QuotaExhaustedError
-from ..schemas import ProfileAnalysis, utcnow
+from ..schemas import ProfileAnalysis, ProfileInput, utcnow
+
+_SCHEMA_DESCRIPTION = """{
+  "profile_snapshot": "concise academic/professional snapshot (2-4 sentences)",
+  "strengths": [{"statement": "...", "basis": "fact|inference", "evidence_refs": ["field_name"]}],
+  "technical_capabilities": [{"skill": "...", "relevance_to_goals": "...",
+                              "basis": "fact|inference", "evidence_refs": [...]}],
+  "academic_profile": {"assessment": "...", "missing_information": ["..."],
+                       "basis": "fact|inference|unknown"},
+  "leadership_impact": {"assessment": "...", "missing_information": [...], "basis": "..."},
+  "professional_readiness": {"assessment": "...", "missing_information": [...], "basis": "..."},
+  "career_direction": {"current_direction": "...", "target_direction": "...",
+                       "coherence": "...", "basis": "fact|inference|unknown"},
+  "competitive_strengths": [{"statement": "...", "basis": "...", "evidence_refs": [...]}],
+  "gaps": [{"area": "...", "why_it_matters": "...", "severity": "low|medium|high",
+            "missing_evidence": "..."}],
+  "preparation_priorities": [{"priority": "high|medium|low", "action": "...",
+                              "addresses_gap": "gap area this action addresses"}],
+  "user_evidence": [{"kind": "graduation_date|experience|award|skill|publication|language|other",
+                     "value": "...", "note": "optional"}],
+  "goals": ["..."],
+  "constraints": [{"kind": "graduation_timing|funding_requirement|geographic_preference|degree_preference|other",
+                   "value": "...", "explicitly_stated": true}],
+  "profile_gaps": [{"area": "...", "why_it_matters": "...", "severity": "low|medium|high"}],
+  "profile_uncertainties": [{"point": "...", "how_to_resolve": "..."}],
+  "search_signals": {"current_field": null, "target_field": null,
+                     "expected_graduation": null, "target_degree": null,
+                     "funding_requirement": null, "geography": null,
+                     "level_of_study_detail": null, "additional": {}},
+  "narrative_summary": "2-3 sentences"
+}"""
 
 _SYSTEM = (
-    "You are Beyond's profile analyst. You extract a structured profile from "
-    "free-text user input. You NEVER invent facts. Only include evidence, goals "
-    "and constraints the user actually stated; mark anything you inferred (not "
-    "literally stated) with explicitly_stated=false. Signal fields you cannot "
-    "establish must be null. Record genuine unknowns as uncertainties, and "
-    "missing/weak areas as gaps with why_it_matters for scholarship eligibility "
-    "or competitiveness. Respond with STRICT JSON only, matching this schema:\n"
-    "{\n"
-    '  "narrative_summary": "2-3 sentence strategic summary",\n'
-    '  "user_evidence": [{"kind": "graduation_date|experience|award|skill|'
-    "publication|language|other\", "
-    '"value": "...", "note": "optional"}],\n'
-    '  "goals": ["..."],\n'
-    '  "constraints": [{"kind": "graduation_timing|funding_requirement|'
-    "geographic_preference|degree_preference|other\", "
-    '"value": "...", "explicitly_stated": true}],\n'
-    '  "profile_gaps": [{"area": "...", "why_it_matters": "...", "severity": '
-    '"low|medium|high"}],\n'
-    '  "profile_uncertainties": [{"point": "...", "how_to_resolve": "..."}],\n'
-    '  "search_signals": {"current_field": null, "target_field": null, '
-    '"expected_graduation": null, "target_degree": null, "funding_requirement": '
-    'null, "geography": null, "level_of_study_detail": null, "additional": {}}\n'
-    "}\n"
-    "Example: 'Computer Science student graduating July/August 2027, interested "
-    "in ML/AI Master\\'s, requires full funding.' must yield search_signals "
-    "current_field='Computer Science', target_field='ML/AI', "
-    "expected_graduation='July/August 2027', target_degree=\"Master's\", "
-    "funding_requirement='Fully funded' — and an uncertainty that the exact "
-    "graduation date may require confirmation."
+    "You are Beyond's strategic profile analyst. You analyze a student/early-career "
+    "profile and return STRICT JSON only (no markdown, no prose outside JSON) "
+    "matching this schema:\n" + _SCHEMA_DESCRIPTION + "\n\n"
+    "RULES (absolute):\n"
+    "1. NEVER fabricate degrees, grades, projects, leadership roles, awards, "
+    "publications, work experience, technical skills, scholarships, or achievements.\n"
+    "2. Missing information must be reported as not provided / insufficient evidence "
+    "in the relevant missing_information list or gaps — never guessed.\n"
+    "3. basis='fact' ONLY for information explicitly supplied in the profile input "
+    "(field names in evidence_refs must match the input field names exactly). "
+    "A reasonable interpretation of supplied info is basis='inference'. Anything you "
+    "cannot establish is 'unknown'. Never present an inference as a fact.\n"
+    "4. Do not call the user 'highly competitive' without pointing to concrete "
+    "evidence; strengths must state the demonstrating evidence.\n"
+    "5. Every gap must explain WHY it matters for eligibility/competitiveness. "
+    "Every preparation priority must address an identified gap. Use priority tiers "
+    "high, medium, low.\n"
+    "6. search_signals: populate only what the profile establishes; null otherwise.\n"
+    "7. Section assessments use only available evidence and list what's missing."
 )
 
-_USER_TMPL = "User profile input:\n\"\"\"\n{profile_text}\n\"\"\"\n\nProduce the strict JSON profile analysis."
+_USER_TMPL = "Profile input (field: value lines):\n{profile_fields}\n\nProduce the strict JSON analysis."
 
 _REPAIR_TMPL = (
-    "Your previous output was invalid ({error}). Return ONLY corrected, valid "
-    "JSON matching the schema exactly. Previous output:\n{previous}")
+    "Your previous output was invalid ({error}). Return ONLY corrected, valid JSON "
+    "matching the schema exactly. Previous output:\n{previous}")
 
 
 class AnalysisError(Exception):
@@ -74,18 +97,25 @@ class ProfileAnalyzer:
         self.chain = chain
         self.max_repair_attempts = max_repair_attempts
 
-    def analyze(self, profile_text: str) -> ProfileAnalysis:
-        if not profile_text.strip():
-            raise AnalysisError("empty profile text")
+    def analyze(self, profile: ProfileInput | str) -> ProfileAnalysis:
+        """Accepts the structured ProfileInput (preferred) or raw text."""
+        if isinstance(profile, ProfileInput):
+            fields = profile.to_prompt_text()
+            if fields == "(empty profile)":
+                raise AnalysisError("profile is empty — nothing to analyze")
+        else:
+            fields = profile.strip()
+            if not fields:
+                raise AnalysisError("profile is empty — nothing to analyze")
         messages: list[dict] = [
             {"role": "system", "content": _SYSTEM},
-            {"role": "user", "content": _USER_TMPL.format(profile_text=profile_text)}]
+            {"role": "user", "content": _USER_TMPL.format(profile_fields=fields)}]
         last_error = ""
         excluded: set[str] = set()   # providers that returned unparseable output
-        for attempt in range(1 + self.max_repair_attempts):
+        for _ in range(1 + self.max_repair_attempts):
             try:
                 resp = self.chain.complete(messages, temperature=0.2,
-                                           max_tokens=2500, json_mode=True,
+                                           max_tokens=4000, json_mode=True,
                                            exclude=excluded or None)
             except QuotaExhaustedError as e:
                 raise AnalysisError(f"LLM capacity exhausted: {e}") from e
@@ -97,7 +127,7 @@ class ProfileAnalyzer:
                 messages.append({"role": "assistant", "content": resp.content})
                 messages.append({"role": "user", "content":
                                  _REPAIR_TMPL.format(error=last_error,
-                                                     previous=resp.content[:2000])})
+                                                     previous=resp.content[:2500])})
         raise AnalysisError(f"profile analysis failed after repair attempt: {last_error}")
 
     def _parse(self, content: str, provider: str) -> ProfileAnalysis:

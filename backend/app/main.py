@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from typing import Optional
+
 from pydantic import BaseModel
 
 from .config import ConfigError, load_settings
@@ -18,7 +20,8 @@ from .discovery.groq_search import GroqSearchProvider
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
-from .schemas import EvidenceItem, Profile, Requirement
+from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
+                      Requirement)
 from .sessions import SessionStore
 from .verification.base import HttpFetchVerifier
 
@@ -60,28 +63,34 @@ class ProfileIn(BaseModel):
     constraints: list[str] = []
 
 
-class AnalyzeProfileRequest(BaseModel):
-    session_id: str
-    profile_text: str
+class ProfileRequest(BaseModel):
+    session_id: Optional[str] = None   # absent -> a new anonymous session is created
+    profile: ProfileInput
 
 
 # --- Phase 2A: Brain — profile analysis -------------------------------------
-# The output contract (evidence/goals/constraints/gaps/uncertainties/search
-# signals) is designed as the input for the later Eyes -> Verification ->
-# Matching pipeline; none of those layers are invoked here.
+# Uses the LLM abstraction only (never Groq directly). Profile and analysis live
+# in session memory exclusively; nothing is written to disk and nothing
+# profile-related is ever logged. Output contract feeds the later Eyes ->
+# Verification -> Matching pipeline (search_signals / user_evidence / constraints).
 
-@app.post("/api/profile/analyze")
-def analyze_profile(req: AnalyzeProfileRequest) -> dict:
-    session = sessions.get(req.session_id)
-    if session is None:
-        raise HTTPException(404, "session not found (it may have expired)")
+@app.post("/api/profile")
+def submit_profile(req: ProfileRequest) -> dict:
+    session = (sessions.get(req.session_id) if req.session_id else None) \
+        or sessions.create()
     try:
-        analysis = analyzer.analyze(req.profile_text)
+        analysis = analyzer.analyze(req.profile)
     except AnalysisError as e:
-        raise HTTPException(503, f"profile analysis unavailable: {e}")
-    # session-only storage; analysis dies with the session
-    session.data["profile"] = analysis.model_dump(mode="json")
-    return analysis.model_dump(mode="json")
+        # safe diagnostics only: no secrets, no profile content
+        raise HTTPException(503, {
+            "error": "profile analysis unavailable",
+            "detail": str(e),
+            "llm_chain": llm_chain.status(),
+        })
+    session.data["profile"] = req.profile.model_dump(mode="json")
+    session.data["profile_analysis"] = analysis.model_dump(mode="json")
+    return {"session_id": session.id,
+            "analysis": analysis.model_dump(mode="json")}
 
 
 @app.get("/api/session/{session_id}/analysis")
@@ -89,7 +98,7 @@ def get_analysis(session_id: str) -> dict:
     session = sessions.get(session_id)
     if session is None:
         raise HTTPException(404, "session not found (it may have expired)")
-    analysis = session.data.get("profile")
+    analysis = session.data.get("profile_analysis")
     if analysis is None:
         raise HTTPException(404, "no profile analysis in this session")
     return analysis

@@ -180,3 +180,21 @@ output falls to the next provider, then a repair retry. Live-validated on
 gpt-oss-120b: amendment's example profile yields exactly the required signals.
 NOT built (per amendment): search, verification, requirement extraction, matching engine.
 Tests: 40/40 passing (mocked) + 1 live smoke (not in suite).
+
+---
+
+# Phase 2A (full A–J commission) — 2026-10-07: COMPLETE
+
+- POST /api/profile: structured ProfileInput (all fields optional), create-or-use
+  anonymous session, session-only storage of profile+analysis, safe 503 on chain
+  failure (chain status, no secrets/profile data). Old interim endpoint replaced.
+- Analysis contract A–J implemented (schemas.ProfileAnalysis): snapshot, strengths,
+  technical capabilities (fact/inference labeled, evidence_refs to field names),
+  academic/leadership/professional sections with missing_information,
+  career direction + coherence, competitive strengths, gaps with why_it_matters,
+  preparation priorities linked to gaps. Pipeline fields retained
+  (user_evidence/constraints/gaps/uncertainties/search_signals).
+- Frontend: minimal Brain test interface (form → POST /api/profile → JSON analysis).
+- Tests: 46/46 mocked pass. Real-Groq integration (3 analysis calls, no search):
+  all succeeded on gpt-oss-120b, ~13s wall each, valid strict JSON, no fabrication
+  detected; correct fact/inference labeling; gaps→priorities linked. NOT in test suite.

@@ -165,5 +165,112 @@ class ProfileAnalysis(BaseModel):
     profile_gaps: list[ProfileGap] = Field(default_factory=list)
     profile_uncertainties: list[ProfileUncertainty] = Field(default_factory=list)
     search_signals: SearchSignals = Field(default_factory=SearchSignals)
+    # --- Phase 2A sections A–J ---
+    profile_snapshot: str = ""                                   # A
+    strengths: list["AssessedStrength"] = Field(default_factory=list)  # B
+    technical_capabilities: list["TechnicalCapability"] = Field(default_factory=list)  # C
+    academic_profile: "SectionAssessment" = Field(default_factory=lambda: SectionAssessment())  # D
+    leadership_impact: "SectionAssessment" = Field(default_factory=lambda: SectionAssessment())  # E
+    professional_readiness: "SectionAssessment" = Field(default_factory=lambda: SectionAssessment())  # F
+    career_direction: "CareerDirection" = Field(default_factory=lambda: CareerDirection())  # G
+    competitive_strengths: list["AssessedStrength"] = Field(default_factory=list)  # H
+    gaps: list["Gap"] = Field(default_factory=list)              # I
+    preparation_priorities: list["PreparationPriority"] = Field(default_factory=list)  # J
     provider: str = ""               # which LLM produced this (provenance)
     analyzed_at: Optional[datetime] = None
+
+
+# --- Phase 2A input contract ------------------------------------------------
+
+class ProfileInput(BaseModel):
+    """Structured, mostly-optional profile input. Nothing is required — a sparse
+    profile is valid and must produce honest 'not provided' assessments."""
+    # education / academic
+    education: list[str] = Field(default_factory=list)      # e.g. "BSc Computer Science"
+    current_degree_program: Optional[str] = None
+    university_institution: Optional[str] = None
+    expected_graduation_date: Optional[str] = None
+    country: Optional[str] = None
+    field_of_study: Optional[str] = None
+    academic_record: Optional[str] = None                   # GPA/classification if known
+    research_experience: Optional[str] = None
+    # skills / projects
+    technical_skills: list[str] = Field(default_factory=list)
+    projects: list[str] = Field(default_factory=list)
+    # experience
+    work_internship_experience: Optional[str] = None
+    leadership_community_experience: Optional[str] = None
+    achievements_awards: list[str] = Field(default_factory=list)
+    portfolio_links: list[str] = Field(default_factory=list)  # GitHub etc. (stored, not fetched yet)
+    # direction
+    career_goals: list[str] = Field(default_factory=list)
+    target_degree: Optional[str] = None
+    target_fields_specializations: list[str] = Field(default_factory=list)
+    preferred_study_locations: list[str] = Field(default_factory=list)
+    funding_requirements: Optional[str] = None
+    other_constraints: list[str] = Field(default_factory=list)
+    # narrative
+    personal_story_background: Optional[str] = None
+    additional_evidence: list[str] = Field(default_factory=list)
+
+    def to_prompt_text(self) -> str:
+        """Serialize for the LLM with field names preserved (evidence references
+        point back to these names). Empty fields are omitted, not guessed."""
+        lines = []
+        for name, value in self.model_dump().items():
+            if value in (None, "", [], {}):
+                continue
+            lines.append(f"{name}: {value}")
+        return "\n".join(lines) or "(empty profile)"
+
+
+# --- Phase 2A analysis section models ----------------------------------------
+
+class EpistemicStatus(str, Enum):
+    FACT = "fact"            # explicitly supplied by the user
+    INFERENCE = "inference"  # reasonable interpretation of supplied information
+    UNKNOWN = "unknown"      # cannot currently be established
+
+
+class AssessedStrength(BaseModel):
+    statement: str
+    basis: EpistemicStatus = EpistemicStatus.FACT
+    evidence_refs: list[str] = Field(default_factory=list)  # profile field names
+
+
+class TechnicalCapability(BaseModel):
+    skill: str
+    relevance_to_goals: Optional[str] = None
+    basis: EpistemicStatus = EpistemicStatus.FACT
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class SectionAssessment(BaseModel):
+    """D/E/F sections: narrative assessment + missing info, evidence-bounded."""
+    assessment: str = ""
+    missing_information: list[str] = Field(default_factory=list)
+    basis: EpistemicStatus = EpistemicStatus.FACT
+
+
+class CareerDirection(BaseModel):
+    current_direction: str = ""
+    target_direction: str = ""
+    coherence: Optional[str] = None      # how coherent current profile is with goal
+    basis: EpistemicStatus = EpistemicStatus.FACT
+
+
+class Gap(BaseModel):
+    area: str
+    why_it_matters: str
+    severity: str = "medium"             # low | medium | high
+    missing_evidence: Optional[str] = None
+
+
+class PreparationPriority(BaseModel):
+    priority: str                        # high | medium | low
+    action: str
+    addresses_gap: Optional[str] = None  # must link to an identified gap
+
+
+# resolve forward references
+ProfileAnalysis.model_rebuild()
