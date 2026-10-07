@@ -51,6 +51,7 @@ class OpportunityCandidate(BaseModel):
     source: str = "live_search"      # "live_search" | "user_provided" | "registry_booster"
     discovered_via: str = ""         # provider/model that found it
     raw_details: Optional[str] = None
+    found_in_queries: list[str] = Field(default_factory=list)  # Phase 2B: query themes that surfaced this candidate
 
 
 class VerifiedOpportunity(BaseModel):

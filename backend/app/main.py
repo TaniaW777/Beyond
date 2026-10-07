@@ -17,11 +17,12 @@ from .config import ConfigError, load_settings
 from .analysis.profile_analyzer import AnalysisError, ProfileAnalyzer
 from .discovery.base import DiscoveryService
 from .discovery.groq_search import GroqSearchProvider
+from .discovery.queries import QueryGenerator
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
-                      Requirement)
+                      Requirement, SearchIntent)
 from .sessions import SessionStore
 from .verification.base import HttpFetchVerifier
 
@@ -102,6 +103,53 @@ def get_analysis(session_id: str) -> dict:
     if analysis is None:
         raise HTTPException(404, "no profile analysis in this session")
     return analysis
+
+
+class DiscoverRequest(BaseModel):
+    session_id: str
+    max_queries: Optional[int] = None    # per-run budget cap (queries)
+
+
+# --- Phase 2B: Eyes — discovery ---------------------------------------------
+# Profile analysis -> SearchIntent -> targeted queries -> Groq browser search
+# -> raw UNVERIFIED candidates (Phase 2C verification has NOT been implemented;
+# nothing here scores, verifies, or recommends). Session-only storage.
+
+@app.post("/api/discover")
+def discover(req: DiscoverRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    analysis_data = session.data.get("profile_analysis")
+    if analysis_data is None:
+        raise HTTPException(400, "no profile analysis in this session — submit a profile first (POST /api/profile)")
+    analysis = ProfileAnalysis.model_validate(analysis_data)
+
+    intent = SearchIntent.from_analysis(analysis)
+    generator = QueryGenerator(max_queries=req.max_queries or 4)
+    queries = generator.generate(intent)
+    if not queries:
+        return {"status": "no_candidates",
+                "search_intent": intent.model_dump(mode="json"),
+                "queries": [], "candidates": [],
+                "note": "profile establishes too little to form discovery queries"}
+
+    run = discovery.discover_run(queries)
+    # session-only storage of raw candidates
+    session.data["candidates"] = [c.model_dump(mode="json") for c in run.candidates]
+    return {
+        "status": run.status.value,
+        "degraded_reason": run.degraded_reason,
+        "search_intent": intent.model_dump(mode="json"),
+        "queries": [{"theme": q["theme"], "query": q["query"]} for q in queries],
+        "query_runs": [{"theme": r.theme, "query": r.query, "status": r.status,
+                        "candidates": r.candidates, "error": r.error}
+                       for r in run.query_runs],
+        "tokens_spent": run.tokens_spent,
+        "candidates": [c.model_dump(mode="json") for c in run.candidates],
+        "note": "all candidates are UNVERIFIED — funding/deadline/eligibility text "
+                "is raw discovery context until Phase 2C verification",
+    }
 
 
 
