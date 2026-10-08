@@ -17,7 +17,7 @@ def test_rate_limit_falls_through_to_next():
     p1, p2 = FakeLLM("p1", behavior="rate_limited"), FakeLLM("p2")
     resp = LLMChain([p1, p2]).complete([{"role": "user", "content": "hi"}])
     assert resp.provider == "p2"
-    assert resp.error_trail == ["p1: RateLimitError"]
+    assert resp.error_trail == ["p1: RateLimitError x3 attempts"]  # retried, then fell through
 
 
 def test_unavailable_falls_through():

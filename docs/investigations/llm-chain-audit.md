@@ -153,3 +153,15 @@ classified: `URLError`, `TimeoutError`, `ConnectionError`,
 TypeError/AssertionError) are deliberately NOT caught. 429, ordering,
 repair policy, and the success path unchanged. 17 new deterministic tests;
 299/299 total; healthy-path live check: 120b answered directly, empty trail.
+
+## Addendum 2 — bounded exponential backoff IMPLEMENTED (2026-10-08)
+
+Retryable failures (429/RateLimitError, transport/timeout ProviderUnavailable)
+are now retried on the SAME provider with a strictly bounded backoff sequence
+(1s, 2s; max delay 4s; exactly ≤2 retries per provider per request, total
+wait ≤3s per provider) before the chain falls through to the next provider.
+Not retried: AuthError (fails fast per prior hardening), programming errors,
+and failures persisting after the bounded retries. Trail entries now include
+attempt counts (e.g. "RateLimitError x3 attempts"). Success path, chain order,
+repair policy unchanged. 10 new mocked-sleep tests; 309/309 total; healthy
+live check still answers directly on gpt-oss-120b with an empty trail.

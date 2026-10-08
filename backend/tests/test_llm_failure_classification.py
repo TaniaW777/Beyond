@@ -99,9 +99,9 @@ def test_malformed_200_json_chain_falls_to_next_provider(monkeypatch):
     state = {"n": 0}
 
     def scripted(self, *a, **k):
-        state["n"] += 1
-        if state["n"] == 1:
-            from backend.app.llm.base import ProviderUnavailableError
+        from backend.app.llm.base import ProviderUnavailableError
+        if self.model == "m1":           # malformed on every attempt
+            state["n"] += 1
             raise ProviderUnavailableError("groq returned malformed JSON body")
         return LLMResponse(content="recovered", provider=self.name, model=self.model)
 
@@ -177,7 +177,8 @@ def test_healthy_primary_skips_rest():
 def test_429_still_falls_through():
     chain = LLMChain([FakeLLM("p1", behavior="rate_limited"), FakeLLM("p2")])
     r = chain.complete([{"role": "user", "content": "hi"}])
-    assert r.provider == "p2" and "p1: RateLimitError" in r.error_trail
+    assert r.provider == "p2" and any(
+        e.startswith("p1: RateLimitError") for e in r.error_trail)
 
 
 # --- K. full exhaustion intact ----------------------------------------------------
