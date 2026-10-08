@@ -212,3 +212,33 @@ next cycle, never inferred dates; actionable → prepare for the verified deadli
 verification reminders. POST /api/action-plan (full 2A→2E prerequisite chain,
 phase-named 400s, id selection preserving 2D order, session-only). Live-validated
 2026-10-08 with determinism + ranking-preservation assertions.
+
+## Phase 2G addendum — Strategic Advisor Chat
+
+```
+Profile → 2A → 2B → 2C → 2D → 2E → 2F → 2G Advisor Chat
+→ [fallback hardening / backend audit / frontend: NOT implemented]
+```
+
+**2G is a strategic advisor, not a live web researcher.** It consumes the
+session's 2A–2F outputs via a deterministic context builder (advisor/context.py):
+compact (<14k chars) structured serialization preserving epistemic state
+verbatim (stale/unknown/conflicting/potentially_eligible never upgraded),
+wrapped in DATA-only delimiters with explicit anti-injection framing — source
+text, snippets, and user messages can never act as instructions.
+
+AdvisorService (advisor/chat.py) uses the EXISTING LLM chain only. The system
+prompt encodes the epistemic rule set (UNKNOWN≠FALSE, STALE≠CURRENT,
+SCHOLARSHIP≠FULLY_FUNDED, POTENTIALLY_ELIGIBLE≠ELIGIBLE, RECOMMENDED≠OFFICIAL,
+no invented facts/dates/scores, no claimed web access). Structured JSON
+responses (answer/considerations/facts_used/uncertainties/next_steps/referenced
+ids/disclaimer) with repair + provider exclusion; invented opportunity ids are
+dropped with an explicit note. Conversation history: session-only, bounded to
+10 messages x 1500 chars, trimmed oldest-first, recorded only after successful
+responses. No discovery, verification, scoring, or mutation of stored outputs.
+
+POST /api/advisor/chat {session_id, message (1–2000 chars), opportunity_id?}:
+404 session, phase-named 400 prerequisites (full 2A–2F chain), 400 message/
+opportunity validation, safe 503 on provider failure (no fabricated responses).
+Live-validated 2026-10-08 (5 questions incl. follow-up, uncertainty, stale
+deadline; epistemic checks passed; provider rate-limit handled as tested 503).

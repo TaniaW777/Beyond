@@ -22,11 +22,14 @@ from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
 from .reporting.generator import ReportGenerator
+from .advisor.chat import AdvisorError, AdvisorService
+from .advisor.context import build_advisor_context
 from .planning.generator import ActionPlanGenerator
 from .matching.ranking import rank as rank_matches
 from .matching.scoring import MatchingService
 from .schemas import ProfileAnalysis as _PA
 from .schemas import OpportunityMatch as _OM
+from .schemas import StrategicActionPlan as _AP
 from .schemas import OpportunityReport
 from .schemas import VerifiedOpportunity as _VO
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
@@ -254,6 +257,7 @@ class MatchRequest(BaseModel):
 matching_service = MatchingService()
 report_generator = ReportGenerator()
 action_plan_generator = ActionPlanGenerator()
+advisor_service = AdvisorService(llm_chain)
 
 
 @app.post("/api/match")
@@ -397,3 +401,57 @@ def generate_action_plan(req: ActionPlanRequest) -> dict:
     plan = action_plan_generator.generate(analysis, report)
     session.data["action_plan"] = plan.model_dump(mode="json")
     return plan.model_dump(mode="json")
+
+
+class AdvisorChatRequest(BaseModel):
+    session_id: str
+    message: str
+    opportunity_id: Optional[str] = None
+
+
+# --- Phase 2G: Strategic Advisor Chat ----------------------------------------
+# Decision-support over the session's 2A-2F context via the existing LLM chain.
+# No discovery, no verification, no scoring, no mutation of any stored output.
+# Conversation history is bounded and session-only. Advice is never presented
+# as verified fact; the advisor is a strategic advisor, not a web researcher.
+
+@app.post("/api/advisor/chat")
+def advisor_chat(req: AdvisorChatRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    for key, hint in (("profile_analysis", "POST /api/profile"),
+                      ("verified", "POST /api/verify"),
+                      ("matches", "POST /api/match"),
+                      ("report", "POST /api/report"),
+                      ("action_plan", "POST /api/action-plan")):
+        if not session.data.get(key):
+            phase = {"profile_analysis": "Phase 2A profile analysis",
+                     "verified": "Phase 2C verified opportunities",
+                     "matches": "Phase 2D matches",
+                     "report": "Phase 2E report",
+                     "action_plan": "Phase 2F action plan"}[key]
+            raise HTTPException(400, f"{phase} is required. Run {hint} first.")
+    if not req.message.strip():
+        raise HTTPException(400, "message must be non-empty")
+    if len(req.message) > 2000:
+        raise HTTPException(400, "message exceeds 2000 characters")
+    valid_ids = {e.get("candidate_id") for e in session.data["report"].get("entries", [])
+                 if e.get("candidate_id")}
+    if req.opportunity_id is not None and req.opportunity_id not in valid_ids:
+        raise HTTPException(400, f"opportunity_id '{req.opportunity_id}' is not in "
+                                 "this session's report")
+    context = build_advisor_context(
+        _PA.model_validate(session.data["profile_analysis"]),
+        [_VO.model_validate(v) for v in session.data["verified"]],
+        [_OM.model_validate(m) for m in session.data["matches"]],
+        OpportunityReport.model_validate(session.data["report"]),
+        _AP.model_validate(session.data["action_plan"]),
+        focus_opportunity_id=req.opportunity_id)
+    try:
+        response = advisor_service.chat(session, req.message, context,
+                                        valid_ids, req.opportunity_id)
+    except AdvisorError as e:
+        raise HTTPException(503, {"error": "advisor unavailable",
+                                  "detail": str(e)[:300]})
+    return response.model_dump(mode="json")
