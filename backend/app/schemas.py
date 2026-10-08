@@ -398,6 +398,9 @@ class DiscoveryStatus(str, Enum):
     BUDGET_EXHAUSTED = "budget_exhausted"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     NO_CANDIDATES = "no_candidates"
+    # fallback-discovery states (primary failed, curated source answered)
+    FALLBACK_SUCCESS = "fallback_success"
+    PRIMARY_FAILED_FALLBACK_FAILED = "primary_failed_fallback_failed"
 
 
 # --- Phase 2D: matching / compatibility / ranking contracts -------------------

@@ -44,6 +44,8 @@ class DiscoveryRunResult:
     query_runs: list[QueryRun] = field(default_factory=list)
     degraded_reason: str = ""
     tokens_spent: int = 0
+    fallback_used: bool = False          # curated fallback answered, NOT live search
+    fallback_provider: str = ""
 
     def summary(self) -> dict:
         return {
@@ -102,11 +104,19 @@ class UserLinksSource(DiscoveryProvider):
 
 
 class DiscoveryService:
-    """Primary live provider + user links. Falls back to an EXPLICIT degraded
-    state when live search fails or its quota is exhausted."""
+    """Primary live provider + curated fallback + user links.
 
-    def __init__(self, primary: DiscoveryProvider | None):
+    Fallback trigger: ONLY when the primary provider is genuinely unavailable
+    for discovery (not configured, provider error on every query, or quota
+    exhausted). An empty-but-successful primary search does NOT trigger the
+    fallback — that remains NO_CANDIDATES. Fallback candidates come from a
+    curated source and are labeled as such; they are never presented as live
+    search results and flow through Phase 2C verification unchanged."""
+
+    def __init__(self, primary: DiscoveryProvider | None,
+                 fallback: DiscoveryProvider | None = None):
         self.primary = primary
+        self.fallback = fallback
         self.user_links = UserLinksSource()
 
     def discover(self, query: str, *, max_results: int = 8) -> DiscoveryResult:
@@ -127,10 +137,28 @@ class DiscoveryService:
         result.degradation_reason = reason
         return result
 
+    def _try_fallback(self, result: DiscoveryRunResult,
+                      fallback_query: str | None) -> None:
+        """Attempt curated-source fallback; update result in place. Never
+        fabricates: OFY failure is reported honestly."""
+        if self.fallback is None or not self.fallback.available():
+            return
+        try:
+            fb = self.fallback.discover(fallback_query or "scholarship")
+        except Exception as e:
+            result.status = DiscoveryStatus.PRIMARY_FAILED_FALLBACK_FAILED
+            result.degraded_reason = (
+                f"{result.degraded_reason}; fallback failed: {type(e).__name__}")
+            return
+        result.candidates = list(fb.candidates) + result.candidates
+        result.status = DiscoveryStatus.FALLBACK_SUCCESS
+        result.fallback_used = True
+        result.fallback_provider = self.fallback.name
+
     # --- Phase 2B: multi-query discovery run --------------------------------
 
-    def discover_run(self, queries: list[dict], *, max_results_per_query: int = 8
-                     ) -> DiscoveryRunResult:
+    def discover_run(self, queries: list[dict], *, max_results_per_query: int = 8,
+                     fallback_query: str | None = None) -> DiscoveryRunResult:
         """Execute targeted queries through the (single) live provider, stop
         cleanly on budget exhaustion or provider failure, deduplicate across
         queries, and always report an explicit status. Never invents candidates
@@ -189,4 +217,11 @@ class DiscoveryService:
                 result.degraded_reason = "live provider failed on every query"
             elif not live and not result.candidates:
                 result.status = DiscoveryStatus.NO_CANDIDATES
+
+        # fallback ONLY on genuine primary unavailability — never on a
+        # successful-but-empty search (NO_CANDIDATES stays NO_CANDIDATES)
+        if result.status in (DiscoveryStatus.PROVIDER_UNAVAILABLE,
+                             DiscoveryStatus.BUDGET_EXHAUSTED,
+                             DiscoveryStatus.DEGRADED):
+            self._try_fallback(result, fallback_query)
         return result

@@ -265,3 +265,23 @@ def test_legacy_endpoints_functional(client):
             {"kind": "degree_by_date", "value": "graduation July 2027"}],
             "goals": [], "constraints": []}})
     assert r.status_code == 200
+
+
+def test_unmapped_profile_gap_does_not_crash_plan():
+    """Regression: live E2E (2026-10-08 audit) crashed with an unhandled 500
+    when a 2A gap area matched no remediation keyword (action=None)."""
+    from backend.app.schemas import ProfileGap
+    p = profile(**{"geography": "Kenya"})
+    p.profile_gaps = [ProfileGap(area="unusual gap with no remediation mapping",
+                                 why_it_matters="matters somehow", severity="high"),
+                      ProfileGap(area="research/publications",
+                                 why_it_matters="funded programs favor research",
+                                 severity="high")]
+    opps = [opp()]
+    matches = [MatchingService().match_one(p, o) for o in opps]
+    rep = ReportGenerator().generate(p, matches, opps)
+    plan = GEN.generate(p, rep)                     # must not raise
+    kinds = [g.kind for g in plan.gap_actions]
+    assert "known_gap" in kinds                     # mapped gap still present
+    assert all(g.action for g in plan.gap_actions)  # no None actions
+    assert "unusual gap" in plan.overview.preparation_priorities[0]
