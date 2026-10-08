@@ -88,6 +88,13 @@ class ActionPlanGenerator:
                            f"({e.source_url}) before treating this opportunity "
                            "as an application target",
                     related_opportunity_ids=[cid]))
+                gaps.append(GapAction(
+                    gap=f"{_dim(dim)} unverified for '{e.name}'",
+                    evidence=u.split(":", 1)[-1].strip()[:160] if ":" in u else u[:160],
+                    impact="unresolved requirement — verify before treating as an "
+                           "application target (not a deficiency)",
+                    action=f"Verify {_dim(dim)} from the official source",
+                    timeframe="30 days", kind="unknown"))
             for r in e.risks[:3]:
                 if "deadline" in r.lower():
                     continue
