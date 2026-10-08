@@ -36,6 +36,7 @@ _MAX_POSTS = 8          # bounded retrieval — never a crawl
 _SKIP_LINK_MARKERS = (
     "facebook.", "twitter.", "x.com", "linkedin.", "whatsapp", "wa.me",
     "telegram", "t.me", "pinterest", "reddit", "bsky.app", "instagram",
+    "lnkd.in", "bit.ly", "tinyurl",
     "youtube", "wp.com", "wordpress", "w.org", "gmpg.org", "googletagmanager",
     "elegantthemes", "sjv.io", "mailto:", "feed", "comment", "share",
     "opportunitiesforyouth.org", "/cdn-cgi/",
@@ -49,12 +50,18 @@ _TYPE_KEYWORDS = (
 )
 
 
-def http_get(url: str, timeout_s: int = _TIMEOUT_S) -> tuple[int, str]:
+def http_get(url: str, timeout_s: int = _TIMEOUT_S, retry_on_403: bool = True
+             ) -> tuple[int, str]:
+    """Live-observed behavior (2026-10-08): OFY burst-rate-limits with 403 and
+    recovers after ~30s — one bounded retry with backoff, then honest failure."""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=timeout_s) as r:
             return r.status, r.read(_MAX_BYTES).decode("utf-8", "ignore")
     except urllib.error.HTTPError as e:
+        if e.code == 403 and retry_on_403:
+            time.sleep(30)
+            return http_get(url, timeout_s, retry_on_403=False)
         return e.code, ""
     except Exception:
         return 0, ""

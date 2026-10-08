@@ -242,3 +242,23 @@ POST /api/advisor/chat {session_id, message (1–2000 chars), opportunity_id?}:
 opportunity validation, safe 503 on provider failure (no fabricated responses).
 Live-validated 2026-10-08 (5 questions incl. follow-up, uncertainty, stale
 deadline; epistemic checks passed; provider rate-limit handled as tested 503).
+
+## Discovery fallback — Opportunities for Youth (2026-10-08)
+
+```
+SearchIntent → Groq Browser Search (PRIMARY) ── success → candidates → 2C
+                        │ quota / provider failure / unavailable
+                        ▼
+              Opportunities for Youth (FALLBACK, curated_source)
+                        → candidates → the SAME Phase 2C verification
+```
+Trigger: ONLY genuine primary unavailability — never an empty-but-successful
+search (that stays NO_CANDIDATES). Explicit statuses: `fallback_success` /
+`primary_failed_fallback_failed`, plus `fallback_used`/`fallback_provider` in
+the /api/discover response so fallback results are never presented as live
+Groq search. OFY is a DISCOVERY SOURCE, not an authority: candidates carry
+source="curated_source", external links are official_url_hint only, and every
+deadline/funding/eligibility claim remains unverified until 2C says otherwise.
+Bounded retrieval (≤8 posts, gentle pacing, single 30s-backoff retry on the
+live-observed 403 burst-rate-limit). Dedup: the existing cross-source
+normalization applies unchanged.
