@@ -267,3 +267,17 @@ verification actions; stale deadlines -> cycle monitoring (no invented dates);
 2D ranking authoritative; positioning/metrics evidence-grounded. 246/246 tests
 (22 new). Live validation 2A→2C→2D→2E→2F: determinism + ranking preservation
 asserted; plan concrete and grounded in actual evidence. Phase 2G NOT started.
+
+---
+
+# Phase 2G — Strategic Advisor Chat (2026-10-08): COMPLETE (backend branch)
+
+Deterministic epistemic context builder + AdvisorService over the existing LLM
+chain + POST /api/advisor/chat. Bounded session-only history; injection-safe
+DATA delimiters; invented opportunity ids dropped; advice never presented as
+verified fact; no discovery/verification/scoring/mutation. 270/270 tests (24
+new). Live validation: 5 questions answered grounded (stale deadline correctly
+answered 'not currently open' with no invented dates; uncertainties surfaced;
+follow-up context worked); a provider rate-limit mid-run surfaced as the tested
+clean 503 path and was retried after the window. Fallback/resilience hardening
+NOT implemented.
