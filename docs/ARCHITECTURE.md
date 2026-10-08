@@ -189,3 +189,26 @@ rejection. Rationale and application strategy (emphasize / prepare / verify) are
 template-derived from actual match rows and clearly advice, not verified
 requirements. POST /api/report (session + 2A+2C+2D prerequisites, optional id
 selection, session-only storage). Live-validated 2026-10-08.
+
+## Phase 2F addendum — Strategic Action Plan
+
+```
+Profile → 2A Analysis → 2B Discovery → 2C Verification → 2D Matching/Ranking
+        → 2E Opportunity Report → 2F Strategic Action Plan
+        → [2G Advisor Chat / fallback hardening / backend audit / frontend: NOT implemented]
+```
+
+Deterministic planning layer (planning/generator.py, no LLM) over the 2A analysis
++ 2E report (which carries the 2C/2D evidence). Sections: overview (evidence note
++ advice-vs-requirement disclaimer), immediate priorities (critical→low, urgency/
+relevance/uncertainty-reduction driven), 30-day and 3–6-month plans, application
+preparation (recommended_preparation vs verified_requirement — never conflated),
+gap actions (known_gap / unknown / contradicted / stale; unknowns are verification
+actions, not deficiencies), skill development tied to actual gaps, portfolio
+actions grounded in existing evidence, networking without fabricated names,
+evidence-based positioning, process/readiness success metrics (no outcome
+promises), per-opportunity next steps respecting evidence state (stale → monitor
+next cycle, never inferred dates; actionable → prepare for the verified deadline),
+verification reminders. POST /api/action-plan (full 2A→2E prerequisite chain,
+phase-named 400s, id selection preserving 2D order, session-only). Live-validated
+2026-10-08 with determinism + ranking-preservation assertions.
