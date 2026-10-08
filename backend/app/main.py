@@ -17,6 +17,7 @@ from .config import ConfigError, load_settings
 from .analysis.profile_analyzer import AnalysisError, ProfileAnalyzer
 from .discovery.base import DiscoveryService
 from .discovery.groq_search import GroqSearchProvider
+from .discovery.ofy import OfyFallbackProvider
 from .discovery.queries import QueryGenerator
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
@@ -53,7 +54,8 @@ analyzer = ProfileAnalyzer(llm_chain)
 discovery = DiscoveryService(
     primary=GroqSearchProvider(settings.groq_api_key,
                                token_budget=settings.discovery_token_budget)
-    if settings.groq_api_key else None)
+    if settings.groq_api_key else None,
+    fallback=OfyFallbackProvider())
 verifier = HttpFetchVerifier()
 verification_service = VerificationService(
     fetcher=SafeHttpFetcher(), extractor=EvidenceExtractor(llm_chain))
@@ -150,7 +152,10 @@ def discover(req: DiscoverRequest) -> dict:
                 "queries": [], "candidates": [],
                 "note": "profile establishes too little to form discovery queries"}
 
-    run = discovery.discover_run(queries)
+    fallback_query = " ".join(filter(None, [
+        intent.target_fields[0] if intent.target_fields else None,
+        intent.target_degree, "scholarship fellowship"]))
+    run = discovery.discover_run(queries, fallback_query=fallback_query)
     # assign stable session-scoped ids (c1, c2, ...) for Phase 2C selection
     existing = len(session.data.get("candidates") or [])
     for i, c in enumerate(run.candidates, start=existing + 1):
@@ -159,6 +164,8 @@ def discover(req: DiscoverRequest) -> dict:
     session.data["candidates"] = (session.data.get("candidates") or []) +         [c.model_dump(mode="json") for c in run.candidates]
     return {
         "status": run.status.value,
+        "fallback_used": run.fallback_used,
+        "fallback_provider": run.fallback_provider,
         "degraded_reason": run.degraded_reason,
         "search_intent": intent.model_dump(mode="json"),
         "queries": [{"theme": q["theme"], "query": q["query"]} for q in queries],
