@@ -21,9 +21,11 @@ from .discovery.queries import QueryGenerator
 from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
+from .reporting.generator import ReportGenerator
 from .matching.ranking import rank as rank_matches
 from .matching.scoring import MatchingService
 from .schemas import ProfileAnalysis as _PA
+from .schemas import OpportunityMatch as _OM
 from .schemas import VerifiedOpportunity as _VO
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
                       Requirement, SearchIntent)
@@ -248,6 +250,7 @@ class MatchRequest(BaseModel):
 
 
 matching_service = MatchingService()
+report_generator = ReportGenerator()
 
 
 @app.post("/api/match")
@@ -309,3 +312,41 @@ def _match_session(req: MatchRequest) -> dict:
 
 # NOTE: no LLM-calling endpoint is exposed yet — the chain is wired and tested
 # with mocks; the first real LLM endpoint arrives with the Phase 2 vertical slice.
+
+
+class ReportRequest(BaseModel):
+    session_id: str
+    opportunity_ids: Optional[list[str]] = None   # None -> all ranked matches
+
+
+# --- Phase 2E: Opportunity Report --------------------------------------------
+# Pure reporting: consumes the session's 2A analysis, 2C verified opportunities
+# and 2D ranked matches. Deterministic; no LLM, no discovery, no verification,
+# no re-ranking. Scores/statuses/evidence are copied, never recomputed or
+# invented. Session-only storage.
+
+@app.post("/api/report")
+def generate_report(req: ReportRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    for key, hint in (("profile_analysis", "POST /api/profile"),
+                      ("verified", "POST /api/verify"),
+                      ("matches", "POST /api/match")):
+        if not session.data.get(key):
+            raise HTTPException(400, f"no {key.replace('_', ' ')} in this session — "
+                                     f"run {hint} first")
+    analysis = _PA.model_validate(session.data["profile_analysis"])
+    verified = [_VO.model_validate(v) for v in session.data["verified"]]
+    matches = [_OM.model_validate(m) for m in session.data["matches"]]
+    if req.opportunity_ids is not None:
+        if not req.opportunity_ids:
+            raise HTTPException(400, "opportunity_ids must be non-empty when provided")
+        matches = [m for m in matches if m.candidate_id in req.opportunity_ids]
+        unknown = set(req.opportunity_ids) - {m.candidate_id for m in matches}
+        if unknown:
+            raise HTTPException(400, f"unknown opportunity ids in this session: "
+                                     f"{sorted(unknown)}")
+    report = report_generator.generate(analysis, matches, verified)
+    session.data["report"] = report.model_dump(mode="json")
+    return report.model_dump(mode="json")

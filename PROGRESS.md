@@ -243,3 +243,16 @@ input order; AIMS scored 93-94/75-90 with honest expired_prep_target; DSA
 100/35 potentially_eligible after fixes; three real bugs found and fixed by
 live data (null-value conflicting claims, phrase-level field matching,
 null degree level). Phase 2E NOT started.
+
+---
+
+# Phase 2E — Opportunity Report (2026-10-08): COMPLETE (backend branch)
+
+Deterministic report generator (reporting/generator.py) + POST /api/report.
+All factual fields copied/derived from 2A+2C+2D outputs; funding/deadline/
+eligibility uncertainty preserved verbatim; rationale + strategy traceable to
+match rows; evidence ids preserved for auditability. 224/224 tests (24 new).
+Live validation (bounded, no discovery/search): preservation checks passed;
+report readable and honest (AIMS 93/75 potentially_eligible future-cycle prep
+target with stale-deadline note; funding honestly unknown that run). Phase 2F
+(Action Plan) NOT started.

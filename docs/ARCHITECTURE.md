@@ -169,3 +169,23 @@ ProfileAnalysis (2A) + VerifiedOpportunity (2C)
   fit estimate, NOT guaranteed eligibility.
 - **API:** POST /api/match accepts {session_id, opportunity_ids?} (requires 2A
   analysis + 2C verification in-session) or the legacy Phase-1 demo shape.
+
+## Phase 2E addendum — Opportunity Report
+
+```
+Profile → 2A Profile Analysis → 2B Discovery → 2C Verification
+        → 2D Matching + Ranking → 2E Opportunity Report → [2F/2G: NOT implemented]
+```
+
+Pure reporting/synthesis: consumes the session's ProfileAnalysis (2A),
+VerifiedOpportunity (2C) and ranked OpportunityMatch (2D). Fully deterministic —
+no LLM, no discovery, no verification, no re-ranking, no invented facts.
+Preserved exactly: ranking, scores, confidence, eligibility, actionability,
+funding taxonomy, deadline staleness, evidence ids, source URLs, conflicts.
+Funding is rendered strictly from the evidence taxonomy ("could not be verified"
+/ "conflicting" / verified quote); stale deadlines carry an explicit
+"no future deadline was inferred" note; unknown eligibility is never turned into
+rejection. Rationale and application strategy (emphasize / prepare / verify) are
+template-derived from actual match rows and clearly advice, not verified
+requirements. POST /api/report (session + 2A+2C+2D prerequisites, optional id
+selection, session-only storage). Live-validated 2026-10-08.
