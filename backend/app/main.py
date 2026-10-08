@@ -324,9 +324,6 @@ def _match_session(req: MatchRequest) -> dict:
     }
 
 
-# NOTE: no LLM-calling endpoint is exposed yet — the chain is wired and tested
-# with mocks; the first real LLM endpoint arrives with the Phase 2 vertical slice.
-
 
 class ReportRequest(BaseModel):
     session_id: str

@@ -115,10 +115,16 @@ class ActionPlanGenerator:
         # --- from 2A profile gaps ---------------------------------------------
         for g in profile.profile_gaps[:5]:
             area = g.area
+            remediation = self._gap_remediation(area)
+            if remediation is None:
+                # unmapped gap area: conservative omission (a generic action
+                # could look like invented advice); the gap still surfaces in
+                # overview.preparation_priorities
+                continue
             gaps.append(GapAction(
                 gap=area, evidence=g.why_it_matters,
                 impact=f"affects competitiveness (severity: {g.severity})",
-                action=self._gap_remediation(area),
+                action=remediation,
                 timeframe="3-6 months" if g.severity != "high" else "30 days",
                 kind="known_gap"))
         # --- from 2A uncertainties --------------------------------------------
