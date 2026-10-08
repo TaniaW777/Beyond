@@ -256,3 +256,14 @@ Live validation (bounded, no discovery/search): preservation checks passed;
 report readable and honest (AIMS 93/75 potentially_eligible future-cycle prep
 target with stale-deadline note; funding honestly unknown that run). Phase 2F
 (Action Plan) NOT started.
+
+---
+
+# Phase 2F — Strategic Action Plan (2026-10-08): COMPLETE (backend branch)
+
+Deterministic action-plan generator (planning/generator.py, no LLM) + POST
+/api/action-plan. Advice never presented as official requirements; unknowns ->
+verification actions; stale deadlines -> cycle monitoring (no invented dates);
+2D ranking authoritative; positioning/metrics evidence-grounded. 246/246 tests
+(22 new). Live validation 2A→2C→2D→2E→2F: determinism + ranking preservation
+asserted; plan concrete and grounded in actual evidence. Phase 2G NOT started.

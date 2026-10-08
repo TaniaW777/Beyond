@@ -532,6 +532,110 @@ class OpportunityReport(BaseModel):
     generated_at: Optional[datetime] = None
 
 
+# --- Phase 2F: Strategic Action Plan contracts ---------------------------------
+
+class ActionPriority(str, Enum):
+    CRITICAL = "critical"      # uncertainty blocking an application decision
+    HIGH = "high"              # materially improves readiness for top opportunities
+    MEDIUM = "medium"          # reusable preparation / steady progress
+    LOW = "low"                # nice-to-have, longer horizon
+
+
+class PlanAction(BaseModel):
+    action: str
+    rationale: str
+    priority: ActionPriority = ActionPriority.MEDIUM
+    related_opportunity_ids: list[str] = Field(default_factory=list)
+    related_dimension: Optional[str] = None       # profile gap / match dimension
+    expected_outcome: str = ""
+    effort: str = "medium"                        # low | medium | high
+    dependency: Optional[str] = None
+
+
+class PrepItem(BaseModel):
+    item: str
+    status: str                                   # verified_requirement | recommended_preparation
+    reason: str
+    official_requirement: bool = False
+
+
+class GapAction(BaseModel):
+    gap: str
+    evidence: str                                 # what establishes this gap/unknown
+    impact: str
+    action: str
+    timeframe: str                                # "30 days" | "3-6 months" | "ongoing"
+    related_opportunities: list[str] = Field(default_factory=list)
+    kind: str = "known_gap"                       # known_gap | unknown | contradicted | stale
+
+
+class SkillAction(BaseModel):
+    skill: str
+    connected_to: str                             # why THIS student needs it
+    action: str
+
+
+class PortfolioAction(BaseModel):
+    objective: str
+    demonstrates: str
+    artifact: str
+    related_gap: Optional[str] = None
+    timeframe: str = "3-6 months"
+
+
+class NetworkingAction(BaseModel):
+    action: str
+    rationale: str
+
+
+class SuccessMetric(BaseModel):
+    horizon: str                                  # 30 days | 3 months | 6 months
+    metric: str
+
+
+class OpportunityNextSteps(BaseModel):
+    candidate_id: Optional[str] = None
+    name: str
+    rank: int
+    status_line: str                              # evidence-state summary
+    steps: list[str]
+
+
+class VerificationReminder(BaseModel):
+    issue: str
+    action: str
+    related_opportunity_ids: list[str] = Field(default_factory=list)
+
+
+class PlanOverview(BaseModel):
+    direction: str
+    primary_objective: str
+    preparation_priorities: list[str] = Field(default_factory=list)
+    n_priority_opportunities: int = 0
+    evidence_note: str = ("Actions are based on the evidence currently available "
+                          "in this session.")
+    advice_disclaimer: str = ("Recommendations are strategic guidance, NOT official "
+                              "program requirements unless explicitly marked as "
+                              "verified.")
+
+
+class StrategicActionPlan(BaseModel):
+    overview: PlanOverview
+    immediate_priorities: list[PlanAction] = Field(default_factory=list)
+    thirty_day: list[PlanAction] = Field(default_factory=list)
+    three_to_six_month: list[PlanAction] = Field(default_factory=list)
+    application_preparation: list[PrepItem] = Field(default_factory=list)
+    gap_actions: list[GapAction] = Field(default_factory=list)
+    skill_development: list[SkillAction] = Field(default_factory=list)
+    portfolio: list[PortfolioAction] = Field(default_factory=list)
+    networking: list[NetworkingAction] = Field(default_factory=list)
+    positioning: str = ""
+    success_metrics: list[SuccessMetric] = Field(default_factory=list)
+    opportunity_next_steps: list[OpportunityNextSteps] = Field(default_factory=list)
+    verification_reminders: list[VerificationReminder] = Field(default_factory=list)
+    generated_at: Optional[datetime] = None
+
+
 # resolve forward references
 ProfileAnalysis.model_rebuild()
 SearchIntent.model_rebuild()
