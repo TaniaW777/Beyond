@@ -161,8 +161,12 @@ def _strategy(m: OpportunityMatch, v: VerifiedOpportunity,
 def _entry(rank: int, m: OpportunityMatch, v: VerifiedOpportunity,
            p: ProfileAnalysis) -> ReportEntry:
     notes = []
-    notes += [f"conflicting: {c}" for c in v.conflicts]
-    notes += [f"stale: {c}" for c in v.stale_claims]
+    conflicts = set(v.conflicts) | {c.field for c in v.claims
+                                    if c.status == ClaimStatus.CONFLICTING}
+    stale = set(v.stale_claims) | {c.field for c in v.claims
+                                   if c.status == ClaimStatus.STALE}
+    notes += [f"conflicting: {c}" for c in sorted(conflicts)]
+    notes += [f"stale: {c}" for c in sorted(stale)]
     notes += [f"unresolved (looked for, not found): {u}" for u in v.unresolved]
     return ReportEntry(
         rank=rank,
