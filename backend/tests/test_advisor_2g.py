@@ -327,3 +327,45 @@ def test_api_chat_history_stored_session_only(client, monkeypatch):
 
 def test_legacy_endpoints_functional(client):
     assert client.get("/health").status_code == 200
+
+
+def test_context_preserves_conflicting_claims_without_collapsing():
+    """One regression test: conflicting evidence must reach the advisor as an
+    explicit conflict — both values represented, never collapsed to one
+    definitive value, never promoted to verified/eligible/ineligible."""
+    p = profile(**{"geography": "Kenya"})
+    p.profile_gaps = [ProfileGap(area="research/publications",
+                                 why_it_matters="x", severity="high")]
+    conflicting = vopp([
+        claim(ClaimCategory.DEGREE_LEVEL, "Master's programme"),
+        # repo convention for conflicts (from Phase 2C evaluation): value=None,
+        # status CONFLICTING, note carries both values, quote carries both snippets
+        Claim(field="citizenship_eligibility", value=None,
+              status=ClaimStatus.CONFLICTING,
+              quote="applicants must be students from across Africa | open only to "
+                    "nationals of partner universities in Europe",
+              category=ClaimCategory.CITIZENSHIP_ELIGIBILITY,
+              evidence_ids=["ev0", "ev1"], source_url="https://o.org/x",
+              note="conflicting values preserved: students from across Africa vs "
+                   "nationals of partner universities in Europe"),
+    ], cid="c5", name="Conflicted Opportunity")
+    conflicting.conflicts = ["citizenship_eligibility"]
+    m = SVC.match_one(p, conflicting)
+    _, _, _, report, plan = (None, None, None, None, None)
+    report = ReportGenerator().generate(p, [m], [conflicting])
+    plan = ActionPlanGenerator().generate(p, report)
+    ctx = build_advisor_context(p, [conflicting], [m], report, plan)
+    # 1. the conflicting state is included
+    assert "conflicting" in ctx
+    # 2. BOTH conflicting values/evidence states remain represented
+    assert "students from across Africa" in ctx
+    assert "nationals of partner universities in Europe" in ctx
+    # 3. the conflict is not collapsed into one definitive value: the claim is
+    #    serialized with value=(none) per repo convention, not one of the two
+    assert "citizenship_eligibility=(none) [conflicting]" in ctx
+    # 4. not promoted to verified / eligible / ineligible
+    assert "citizenship_eligibility=(none) [verified]" not in ctx
+    assert m.eligibility_status.value != "eligible"
+    assert m.eligibility_status.value != "ineligible"
+    # 5. distinguishable as conflicting evidence to the advisor
+    assert '"conflicts": ["citizenship_eligibility"]' in ctx

@@ -43,6 +43,7 @@ def _verified_block(vs: list[VerifiedOpportunity]) -> list[dict]:
             "source_classification": v.source_classification.value,
             "verification_overall": v.overall_status,
             "claims": [f"{c.field}={c.value or '(none)'} [{c.status.value}]"
+                       + (f" conflict-preserved: {c.note}" if c.status.value == "conflicting" and c.note else "")
                        for c in v.claims[:8]],
             "conflicts": v.conflicts, "stale_claims": v.stale_claims,
             "unresolved": v.unresolved,
