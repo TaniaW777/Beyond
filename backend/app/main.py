@@ -22,10 +22,12 @@ from .llm.base import QuotaExhaustedError
 from .llm.groq import build_chain_from_config
 from .matching.base import assess_all
 from .reporting.generator import ReportGenerator
+from .planning.generator import ActionPlanGenerator
 from .matching.ranking import rank as rank_matches
 from .matching.scoring import MatchingService
 from .schemas import ProfileAnalysis as _PA
 from .schemas import OpportunityMatch as _OM
+from .schemas import OpportunityReport
 from .schemas import VerifiedOpportunity as _VO
 from .schemas import (EvidenceItem, Profile, ProfileAnalysis, ProfileInput,
                       Requirement, SearchIntent)
@@ -251,6 +253,7 @@ class MatchRequest(BaseModel):
 
 matching_service = MatchingService()
 report_generator = ReportGenerator()
+action_plan_generator = ActionPlanGenerator()
 
 
 @app.post("/api/match")
@@ -350,3 +353,47 @@ def generate_report(req: ReportRequest) -> dict:
     report = report_generator.generate(analysis, matches, verified)
     session.data["report"] = report.model_dump(mode="json")
     return report.model_dump(mode="json")
+
+
+class ActionPlanRequest(BaseModel):
+    session_id: str
+    opportunity_ids: Optional[list[str]] = None   # None -> the ranked 2D set
+
+
+# --- Phase 2F: Strategic Action Plan -----------------------------------------
+# Deterministic planning over the session's 2A analysis + 2E report (which itself
+# carries the 2C/2D evidence). No LLM, no discovery, no verification, no
+# re-ranking, no invented facts; advice is never presented as an official
+# requirement. Session-only storage.
+
+@app.post("/api/action-plan")
+def generate_action_plan(req: ActionPlanRequest) -> dict:
+    session = sessions.get(req.session_id)
+    if session is None:
+        raise HTTPException(404, "session not found (it may have expired)")
+    for key, hint in (("profile_analysis", "POST /api/profile"),
+                      ("verified", "POST /api/verify"),
+                      ("matches", "POST /api/match"),
+                      ("report", "POST /api/report")):
+        if not session.data.get(key):
+            phase = {"report": "Phase 2E report", "matches": "Phase 2D matches",
+                     "verified": "Phase 2C verified opportunities",
+                     "profile_analysis": "Phase 2A profile analysis"}[key]
+            raise HTTPException(400, f"{phase} is required. Run {hint} first.")
+    analysis = _PA.model_validate(session.data["profile_analysis"])
+    report = OpportunityReport.model_validate(session.data["report"])
+    if req.opportunity_ids is not None:
+        if not req.opportunity_ids:
+            raise HTTPException(400, "opportunity_ids must be non-empty when provided")
+        known = {e.candidate_id for e in report.entries}
+        unknown = set(req.opportunity_ids) - known
+        if unknown:
+            raise HTTPException(400, f"unknown opportunity ids in this session: "
+                                     f"{sorted(unknown)}")
+        report.entries = [e for e in report.entries
+                          if e.candidate_id in req.opportunity_ids]
+        for i, e in enumerate(report.entries, start=1):
+            e.rank = i                       # keep relative order, renumber
+    plan = action_plan_generator.generate(analysis, report)
+    session.data["action_plan"] = plan.model_dump(mode="json")
+    return plan.model_dump(mode="json")
