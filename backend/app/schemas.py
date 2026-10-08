@@ -465,6 +465,73 @@ class OpportunityMatch(BaseModel):
     overall_status: Optional[str] = None            # carried from Phase 2C verification
 
 
+# --- Phase 2E: Opportunity Report contracts -----------------------------------
+
+class ReportFunding(BaseModel):
+    """Funding as known from 2C/2D — never expanded beyond evidence."""
+    fit: str                                  # FundingFit value
+    statement: str = "Funding could not be verified from the available evidence."
+    verified_quote: Optional[str] = None      # only when a VERIFIED claim backs it
+    status: str = "unknown"                   # verified | unverified | conflicting | unknown
+
+
+class ReportDeadline(BaseModel):
+    value: Optional[str] = None
+    status: str                               # current | stale | unknown | conflicting
+    note: str = ""
+
+
+class ReportStrategy(BaseModel):
+    """Application strategy derived from profile + match. Advice, not verified
+    requirements — labeled as such."""
+    emphasize: list[str] = Field(default_factory=list)
+    prepare: list[str] = Field(default_factory=list)
+    verify: list[str] = Field(default_factory=list)
+
+
+class ReportEntry(BaseModel):
+    """One ranked opportunity in the report. Every factual field is copied
+    from 2C/2D outputs — this layer invents nothing."""
+    rank: int
+    candidate_id: Optional[str] = None
+    name: str
+    organization: Optional[str] = None
+    source_url: Optional[str] = None
+    priority_label: str                       # e.g. "high-priority", "preparation target"
+    compatibility_score: int
+    confidence_score: int
+    eligibility_status: str
+    actionability_status: str
+    rationale: str                            # deterministic, traceable to match rows
+    strengths: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)       # known gaps / partial matches
+    risks: list[str] = Field(default_factory=list)      # contradicted
+    unknowns: list[str] = Field(default_factory=list)
+    funding: ReportFunding = Field(default_factory=ReportFunding)
+    deadline: ReportDeadline = Field(default_factory=ReportDeadline)
+    strategy: ReportStrategy = Field(default_factory=ReportStrategy)
+    evidence_ids: list[str] = Field(default_factory=list)
+    epistemic_notes: list[str] = Field(default_factory=list)
+
+
+class ReportOverview(BaseModel):
+    title: str
+    n_opportunities: int
+    profile_summary: str = ""
+    generation_status: str = "complete"       # complete | partial
+    ordering_basis: str = ("Phase 2D fit-based ranking (eligibility, actionability, "
+                           "compatibility, funding, career alignment, confidence)")
+    scores_disclaimer: str = ("Fit scores are evidence-based estimates, not "
+                              "guarantees of eligibility or admission.")
+    limitations: list[str] = Field(default_factory=list)
+
+
+class OpportunityReport(BaseModel):
+    overview: ReportOverview
+    entries: list[ReportEntry] = Field(default_factory=list)
+    generated_at: Optional[datetime] = None
+
+
 # resolve forward references
 ProfileAnalysis.model_rebuild()
 SearchIntent.model_rebuild()
