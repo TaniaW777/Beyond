@@ -24,7 +24,13 @@ class RateLimitError(LLMError):
 
 
 class ProviderUnavailableError(LLMError):
-    """Provider failed unexpectedly (network, 5xx, auth). Try the next provider."""
+    """Provider failed unexpectedly (network, 5xx). Try the next provider."""
+
+
+class AuthError(LLMError):
+    """Permanent authentication/configuration failure (HTTP 401/403). The
+    shared credential is invalid — retrying other providers on the SAME
+    credential is pointless, so the chain fails fast. Never exposes the key."""
 
 
 class QuotaExhaustedError(LLMError):
@@ -86,6 +92,15 @@ class LLMChain:
             except (RateLimitError, ProviderUnavailableError) as e:
                 trail.append(f"{p.name}: {type(e).__name__}")
                 continue
+            except AuthError as e:
+                # permanent credential failure: fail fast, do not retry the
+                # same credential on other providers
+                raise QuotaExhaustedError(
+                    f"Authentication/configuration failure at {p.name} "
+                    f"(credential invalid or unauthorized); failing fast "
+                    f"without retrying other providers. "
+                    f"Trail: {'; '.join(trail) if trail else 'first provider'}"
+                ) from e
         raise QuotaExhaustedError(
             "All LLM providers exhausted: " + ("; ".join(trail) or "no providers")
         )

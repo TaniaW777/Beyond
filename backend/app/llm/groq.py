@@ -13,7 +13,10 @@ import time
 import urllib.error
 import urllib.request
 
-from .base import LLMProvider, LLMResponse, ProviderUnavailableError, RateLimitError
+import http.client
+
+from .base import (AuthError, LLMProvider, LLMResponse,
+                   ProviderUnavailableError, RateLimitError)
 
 _API_URL = "https://api.groq.com/openai/v1/chat/completions"
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeyondApp/0.1"
@@ -45,17 +48,30 @@ class GroqProvider(LLMProvider):
         t0 = time.time()
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
-                data = json.loads(r.read())
+                raw = r.read()
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 raise RateLimitError(f"groq 429 ({self.model})")
+            if e.code in (401, 403):
+                # permanent credential failure — same key is shared by every
+                # Groq provider, so fail fast instead of burning the chain
+                raise AuthError(f"groq HTTP {e.code}: credential rejected ({self.model})")
             raise ProviderUnavailableError(f"groq HTTP {e.code} ({self.model})")
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.HTTPException) as e:
+            # genuine transport failures only — programming errors
+            # (NameError/AttributeError/TypeError/AssertionError) are NOT
+            # caught here and must surface as bugs
             raise ProviderUnavailableError(f"groq unreachable ({type(e).__name__})")
         latency = time.time() - t0
         try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # HTTP 200 with unparseable body = recoverable provider failure
+            raise ProviderUnavailableError(f"groq returned malformed JSON body ({self.model})")
+        try:
             content = data["choices"][0]["message"]["content"] or ""
-        except (KeyError, IndexError):
+        except (KeyError, IndexError, TypeError):
             raise ProviderUnavailableError(f"groq malformed response ({self.model})")
         usage = data.get("usage") or {}
         return LLMResponse(
