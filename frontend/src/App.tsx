@@ -1,6 +1,7 @@
 import React, { Component, type ErrorInfo, type ReactNode } from "react"
 import LandingPage from "./LandingPage"
 import Start from "./screens/17175"
+import Review from "./screens/17249"
 
 function normalizePath(rawPath: string): string {
   const p = rawPath.replace(/\/+$/, "")
@@ -13,6 +14,7 @@ const routes: Record<string, React.ComponentType<{
   "/": LandingPage,
   "/start": Start,
   "/app": Start,
+  "/review": Review,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
@@ -24,7 +26,7 @@ const clickRoutes: Array<[RegExp, string]> = [
   [/weekly mission|open weekly mission/i, "/mission"],
   [/advisor|ask anything/i, "/advisor"],
   [/guide$/i, "/guide"],
-  [/edit inputs|edit my answers/i, "/edit-inputs"],
+  [/edit inputs|edit (my )?answers/i, "/edit-inputs"],
   [/review my inputs|back to inputs/i, "/review"],
   [/regenerate analysis first|retry analysis|remove cv & retry/i, "/analysis"],
   [/cancel input changes/i, "/profile"],
