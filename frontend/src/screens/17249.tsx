@@ -1,6 +1,10 @@
 const assetPathPrefix = "./assets"
+const imgLearningTogether = `${assetPathPrefix}/b3005.png`
 const imgBeyondWordmark = `${assetPathPrefix}/ad021.svg`
 const imgLogOut = `${assetPathPrefix}/c723e.svg`
+const imgMarker = `${assetPathPrefix}/e958e.svg`
+const imgInfo = `${assetPathPrefix}/2e2a7.svg`
+const imgCompass = `${assetPathPrefix}/3285c.svg`
 
 export default function Component02ReviewYourFiveInputs() {
   return (
@@ -101,7 +105,178 @@ export default function Component02ReviewYourFiveInputs() {
         className="content-stretch flex flex-col gap-[36px] items-start overflow-clip pb-[72px] pt-[48px] px-[80px] relative shrink-0 w-full"
         data-node-id="27:17263"
         data-name="Page content"
-      />
+      >
+        <div
+          className="content-stretch flex items-end overflow-clip relative shrink-0 w-full"
+          data-node-id="27:17264"
+          data-name="Page introduction"
+        >
+          <div
+            className="content-stretch flex flex-[1_0_0] flex-col gap-[16px] items-start min-w-px overflow-clip relative"
+            data-node-id="27:17265"
+            data-name="Heading and context"
+          >
+            <div
+              className="content-stretch flex gap-[10px] items-center overflow-clip relative shrink-0"
+              data-node-id="27:17266"
+              data-name="Journey label"
+            >
+              <div
+                className="relative shrink-0 size-[6px]"
+                data-node-id="27:17267"
+                data-name="Marker"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgMarker}
+                />
+              </div>
+              <p
+                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
+                data-node-id="27:17268"
+              >
+                02 / READY WHEN YOU ARE
+              </p>
+            </div>
+            <p
+              className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[1.13] min-w-full not-italic relative shrink-0 text-[48px] text-black w-[min-content]"
+              data-node-id="27:17269"
+            >
+              Your next chapter starts here.
+            </p>
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] max-w-[950px] min-w-full not-italic relative shrink-0 text-[#62625a] text-[17px] w-[min-content]"
+              data-node-id="27:17270"
+            >
+              Review the example answers below. A clear immediate priority helps
+              keep every recommendation relevant.
+            </p>
+          </div>
+        </div>
+        <div
+          className="bg-[#fff5d9] content-stretch flex gap-[14px] items-start overflow-clip p-[20px] relative rounded-[8px] shrink-0 w-full"
+          data-node-id="27:17271"
+          data-name="Guidance note"
+        >
+          <div
+            className="relative shrink-0 size-[20px]"
+            data-node-id="27:19231"
+            data-name="info"
+          >
+            <img
+              alt=""
+              className="absolute block inset-0 max-w-none size-full"
+              src={imgInfo}
+            />
+          </div>
+          <div
+            className="[word-break:break-word] content-stretch flex flex-[1_0_0] flex-col gap-[5px] items-start min-w-px not-italic overflow-clip relative"
+            data-node-id="27:17273"
+            data-name="Message"
+          >
+            <p
+              className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[14px] text-black w-full"
+              data-node-id="27:17274"
+            >
+              Meet Maya Rao · a fictional example student
+            </p>
+            <p
+              className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink-0 text-[#62625a] text-[13px] w-full"
+              data-node-id="27:17275"
+            >
+              All following reports use this same sample. They are static design
+              examples, not researched live guidance. No academic grades,
+              nationality or language results have been assumed.
+            </p>
+          </div>
+        </div>
+        <div
+          className="content-stretch flex gap-[80px] items-start overflow-clip relative shrink-0 w-full"
+          data-node-id="27:17276"
+          data-name="Review layout"
+        >
+          <div
+            className="content-stretch flex flex-col gap-[28px] items-start overflow-clip relative shrink-0 w-[340px]"
+            data-node-id="27:17277"
+            data-name="Welcoming guidance"
+          >
+            <div
+              className="bg-[#fff5d9] content-stretch flex flex-col gap-[20px] items-start overflow-clip p-[28px] relative rounded-[24px] shrink-0 w-full"
+              data-node-id="27:17278"
+              data-name="Introduction panel"
+            >
+              <div
+                className="relative shrink-0 size-[30px]"
+                data-node-id="27:19234"
+                data-name="compass"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgCompass}
+                />
+              </div>
+              <p
+                className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[1.3] min-w-full not-italic relative shrink-0 text-[24px] text-black w-[min-content]"
+                data-node-id="27:17280"
+              >
+                Your direction, in your words.
+              </p>
+              <p
+                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#292925] text-[15px] w-[min-content]"
+                data-node-id="27:17281"
+              >
+                This example belongs to Maya Rao, a fictional student. Check the
+                five inputs before beginning. You can change any answer in this
+                session.
+              </p>
+              <div
+                className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
+                data-node-id="27:17282"
+                data-name="Divider"
+              />
+              <p
+                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#292925] text-[13px] w-[min-content]"
+                data-node-id="27:17283"
+              >
+                Your immediate priority sets the direction: analysis →
+                opportunities → action plan → weekly mission.
+              </p>
+            </div>
+            <div
+              className="h-[270px] relative rounded-[16px] shrink-0 w-[340px]"
+              data-node-id="27:17284"
+              data-name="Learning together"
+            >
+              <img
+                alt=""
+                className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[16px] size-full"
+                src={imgLearningTogether}
+              />
+            </div>
+            <p
+              className="[word-break:break-word] font-['Lora:Italic'] font-normal italic leading-[1.5] min-w-full relative shrink-0 text-[#62625a] text-[20px] w-[min-content]"
+              data-node-id="27:17285"
+            >
+              No perfect plan required.
+            </p>
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+              data-node-id="27:17286"
+            >
+              There’s no account and no saved progress for a later visit. Keep
+              this session open while exploring. You can manually download
+              reports before ending.
+            </p>
+          </div>
+          <div
+            className="content-stretch flex flex-[1_0_0] flex-col gap-[32px] items-start min-w-px overflow-clip relative"
+            data-node-id="27:17287"
+            data-name="Completed questionnaire"
+          />
+        </div>
+      </div>
       <div
         className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex font-normal items-start justify-between leading-[normal] overflow-clip px-[80px] py-[28px] relative shrink-0 text-[#62625a] w-full whitespace-nowrap"
         data-node-id="27:17329"
