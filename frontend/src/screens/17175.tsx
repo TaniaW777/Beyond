@@ -5,6 +5,7 @@ const imgLogOut = `${assetPathPrefix}/c723e.svg`
 const imgMarker = `${assetPathPrefix}/e958e.svg`
 const imgCompass = `${assetPathPrefix}/3285c.svg`
 const imgUpload = `${assetPathPrefix}/466a9.svg`
+const imgArrowUpRight = `${assetPathPrefix}/d5a5d.svg`
 
 export default function Component01StartYourNextChapter() {
   return (
@@ -42,7 +43,7 @@ export default function Component01StartYourNextChapter() {
           </p>
           <p
             className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
-            data-node-id="27:17280"
+            data-node-id="27:17180"
           >
             Guidance
           </p>
@@ -433,6 +434,48 @@ export default function Component01StartYourNextChapter() {
                 </div>
               </div>
             </div>
+            <div
+              className="content-stretch flex gap-[22px] items-center overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17239"
+              data-name="Analysis action"
+            >
+              <div
+                className="bg-[#fdbf2d] content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+                data-node-id="27:17240"
+                data-name="Action"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                  data-node-id="27:17241"
+                >
+                  Begin my analysis
+                </p>
+                <div
+                  className="relative shrink-0 size-[18px]"
+                  data-node-id="27:19225"
+                  data-name="arrow-up-right"
+                >
+                  <img
+                    alt=""
+                    className="absolute block inset-0 max-w-none size-full"
+                    src={imgArrowUpRight}
+                  />
+                </div>
+              </div>
+              <p
+                className="[word-break:break-word] flex-[1_0_0] font-['Inter:Regular'] font-normal leading-[1.5] min-w-px not-italic relative text-[#62625a] text-[13px]"
+                data-node-id="27:17243"
+              >
+                No CV? That’s okay. Your story is a place to begin.
+              </p>
+            </div>
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#62625a] text-[13px] w-full"
+              data-node-id="27:17244"
+            >
+              Your answers shape guidance, not an admissions decision. Unknown
+              requirements will be highlighted, not assumed.
+            </p>
           </div>
         </div>
       </div>
