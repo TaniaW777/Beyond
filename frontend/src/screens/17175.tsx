@@ -336,6 +336,102 @@ export default function Component01StartYourNextChapter() {
                   </p>
                 </div>
               </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17224"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17225"
+                >
+                  Primary Field of Interest
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17226"
+                >
+                  Free text. For example: Machine Learning, Computational
+                  Biology, Environmental Policy, International Development or
+                  Sustainable Architecture.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[58px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17227"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#62625a] text-[15px] w-full"
+                    data-node-id="27:17228"
+                  >
+                    What field would you like to explore?
+                  </p>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17229"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17230"
+                >
+                  Career Goals
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17231"
+                >
+                  Think 10–15 years ahead: the roles, institutions or impact you
+                  would like to work toward. It’s okay if this changes.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[110px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17232"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#62625a] text-[15px] w-full"
+                    data-node-id="27:17233"
+                  >
+                    In the longer term, I would love to…
+                  </p>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17234"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17235"
+                >
+                  Your Immediate Priority
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17236"
+                >
+                  What is your primary objective right now? A funded Master’s in
+                  AI/ML/Data Science, a research internship, a startup
+                  accelerator or a leadership fellowship? This guides every
+                  report.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[120px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17237"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#62625a] text-[15px] w-full"
+                    data-node-id="27:17238"
+                  >
+                    Right now, I’m looking for…
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
