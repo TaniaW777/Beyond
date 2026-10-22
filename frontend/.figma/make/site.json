@@ -1,0 +1,14 @@
+{
+  "title": "Beyond — Possibilities start here",
+  "description": "Discover opportunities you might not know exist and find guidance for your next step.",
+  "icons": {
+    "icon": "/assets/c3393.svg"
+  },
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
