@@ -26,7 +26,7 @@ const clickRoutes: Array<[RegExp, string]> = [
   [/weekly mission|open weekly mission/i, "/mission"],
   [/advisor|ask anything/i, "/advisor"],
   [/guide$/i, "/guide"],
-  [/edit inputs|edit my answers/i, "/edit-inputs"],
+  [/edit inputs|edit (my )?answers/i, "/edit-inputs"],
   [/review my inputs|back to inputs/i, "/review"],
   [/regenerate analysis first|retry analysis|remove cv & retry/i, "/analysis"],
   [/cancel input changes/i, "/profile"],
