@@ -5,6 +5,7 @@ const imgLogOut = `${assetPathPrefix}/c723e.svg`
 const imgMarker = `${assetPathPrefix}/e958e.svg`
 const imgInfo = `${assetPathPrefix}/2e2a7.svg`
 const imgCompass = `${assetPathPrefix}/3285c.svg`
+const imgFileText = `${assetPathPrefix}/ca835.svg`
 
 export default function Component02ReviewYourFiveInputs() {
   return (
@@ -274,7 +275,165 @@ export default function Component02ReviewYourFiveInputs() {
             className="content-stretch flex flex-[1_0_0] flex-col gap-[32px] items-start min-w-px overflow-clip relative"
             data-node-id="27:17287"
             data-name="Completed questionnaire"
-          />
+          >
+            <div
+              className="content-stretch flex flex-col gap-[32px] items-start overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17288"
+              data-name="Five personalization inputs"
+            >
+              <div
+                className="content-stretch flex flex-col gap-[12px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17289"
+                data-name="Resume input"
+              >
+                <div
+                  className="content-stretch flex items-start justify-between overflow-clip relative shrink-0 w-full"
+                  data-node-id="27:17290"
+                  data-name="Field label"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                    data-node-id="27:17291"
+                  >
+                    Upload Your CV or Resume
+                  </p>
+                  <div
+                    className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
+                    data-node-id="27:17292"
+                    data-name="Status"
+                  >
+                    <p
+                      className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
+                      data-node-id="27:17293"
+                    >
+                      Optional
+                    </p>
+                  </div>
+                </div>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#62625a] text-[13px] w-full"
+                  data-node-id="27:17294"
+                >
+                  Add academic background, work experience, skills and
+                  achievements. PDF, DOCX or TXT. You can continue without an
+                  upload.
+                </p>
+                <div
+                  className="bg-[#f7f6f1] border border-[#e4e3dc] border-solid content-stretch flex flex-col gap-[14px] items-start overflow-clip p-[24px] relative rounded-[16px] shrink-0 w-full"
+                  data-node-id="27:17295"
+                  data-name="Upload area"
+                >
+                  <div
+                    className="relative shrink-0 size-[28px]"
+                    data-node-id="27:19237"
+                    data-name="file-text"
+                  >
+                    <img
+                      alt=""
+                      className="absolute block inset-0 max-w-none size-full"
+                      src={imgFileText}
+                    />
+                  </div>
+                  <p
+                    className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[15px] text-black whitespace-nowrap"
+                    data-node-id="27:17297"
+                  >
+                    Maya_Rao_CV.pdf · Example CV
+                  </p>
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[13px] whitespace-nowrap"
+                    data-node-id="27:17298"
+                  >
+                    Included in this illustrative session
+                  </p>
+                  <div
+                    className="[word-break:break-word] content-stretch flex font-['Inter:Semi_Bold'] font-semibold gap-[24px] items-start leading-[normal] not-italic overflow-clip relative shrink-0 text-[13px] text-black whitespace-nowrap"
+                    data-node-id="27:17299"
+                    data-name="File actions"
+                  >
+                    <p className="relative shrink-0" data-node-id="27:17300">
+                      Replace file
+                    </p>
+                    <p className="relative shrink-0" data-node-id="27:17301">
+                      Remove
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17302"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17303"
+                >
+                  Tell Us Your Story
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17304"
+                >
+                  Share your background, passions and interests, proudest
+                  achievements, values, desired impact, dreams and long-term
+                  aspirations. A few honest paragraphs are enough.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[160px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17305"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#292925] text-[15px] w-full"
+                    data-node-id="27:17306"
+                  >
+                    I’m Maya Rao, a fictional final-year computing student. I
+                    enjoy using Python and scikit-learn to explore environmental
+                    problems. I built a small flood-risk classification project
+                    and mentor peers who are learning to code. I’m proud of
+                    making technical ideas more approachable. I value useful,
+                    responsible research and want my work to help communities
+                    prepare for climate risks. I haven’t yet established my
+                    research experience or English-language eligibility.
+                  </p>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17307"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17308"
+                >
+                  Primary Field of Interest
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17309"
+                >
+                  Free text. For example: Machine Learning, Computational
+                  Biology, Environmental Policy, International Development or
+                  Sustainable Architecture.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[58px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17310"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#292925] text-[15px] w-full"
+                    data-node-id="27:17311"
+                  >
+                    Machine Learning for environmental monitoring and climate
+                    resilience
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div
