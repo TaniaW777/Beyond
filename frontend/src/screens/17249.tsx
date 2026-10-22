@@ -6,6 +6,8 @@ const imgMarker = `${assetPathPrefix}/e958e.svg`
 const imgInfo = `${assetPathPrefix}/2e2a7.svg`
 const imgCompass = `${assetPathPrefix}/3285c.svg`
 const imgFileText = `${assetPathPrefix}/ca835.svg`
+const imgArrowUpRight = `${assetPathPrefix}/d5a5d.svg`
+const imgPencil = `${assetPathPrefix}/86a21.svg`
 
 export default function Component02ReviewYourFiveInputs() {
   return (
@@ -430,6 +432,129 @@ export default function Component02ReviewYourFiveInputs() {
                     Machine Learning for environmental monitoring and climate
                     resilience
                   </p>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17312"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17313"
+                >
+                  Career Goals
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17314"
+                >
+                  Think 10–15 years ahead: the roles, institutions or impact you
+                  would like to work toward. It’s okay if this changes.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[110px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17315"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#292925] text-[15px] w-full"
+                    data-node-id="27:17316"
+                  >
+                    Over the next 10–15 years, I want to become a
+                    climate-resilience researcher, working with a university or
+                    public-interest research institute to develop responsible ML
+                    tools for flood preparedness.
+                  </p>
+                </div>
+              </div>
+              <div
+                className="content-stretch flex flex-col gap-[10px] items-start overflow-clip relative shrink-0 w-full"
+                data-node-id="27:17317"
+                data-name="Personalization field"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                  data-node-id="27:17318"
+                >
+                  Your Immediate Priority
+                </p>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                  data-node-id="27:17319"
+                >
+                  What is your primary objective right now? A funded Master’s in
+                  AI/ML/Data Science, a research internship, a startup
+                  accelerator or a leadership fellowship? This guides every
+                  report.
+                </p>
+                <div
+                  className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col items-start min-h-[120px] overflow-clip p-[18px] relative rounded-[8px] shrink-0 w-full"
+                  data-node-id="27:17320"
+                  data-name="Text input"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink-0 text-[#292925] text-[15px] w-full"
+                    data-node-id="27:17321"
+                  >
+                    Find a fully funded Master’s in AI, Machine Learning or Data
+                    Science globally, with space to work on environmental
+                    applications. I need to understand eligibility, language
+                    requirements and how to strengthen my project evidence
+                    before applying.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div
+              className="content-stretch flex gap-[16px] items-start overflow-clip relative shrink-0"
+              data-node-id="27:17322"
+              data-name="Review actions"
+            >
+              <div
+                className="bg-[#fdbf2d] content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+                data-node-id="27:17323"
+                data-name="Action"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                  data-node-id="27:17324"
+                >
+                  Begin analysis
+                </p>
+                <div
+                  className="relative shrink-0 size-[18px]"
+                  data-node-id="27:19240"
+                  data-name="arrow-up-right"
+                >
+                  <img
+                    alt=""
+                    className="absolute block inset-0 max-w-none size-full"
+                    src={imgArrowUpRight}
+                  />
+                </div>
+              </div>
+              <div
+                className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+                data-node-id="27:17326"
+                data-name="Action"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                  data-node-id="27:17327"
+                >
+                  Edit answers
+                </p>
+                <div
+                  className="relative shrink-0 size-[18px]"
+                  data-node-id="27:19243"
+                  data-name="pencil"
+                >
+                  <img
+                    alt=""
+                    className="absolute block inset-0 max-w-none size-full"
+                    src={imgPencil}
+                  />
                 </div>
               </div>
             </div>
