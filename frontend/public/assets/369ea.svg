@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="compass" clip-path="url(#clip0_0_30)">
+<path id="Vector" d="M14.6672 8C14.6672 11.6822 11.6822 14.6672 8 14.6672C4.31781 14.6672 1.3328 11.6822 1.3328 8C1.3328 4.31781 4.31781 1.3328 8 1.3328C11.6822 1.3328 14.6672 4.31781 14.6672 8ZM10.8267 5.17295L9.62397 8.78057C9.55851 8.97698 9.44822 9.15544 9.30183 9.30183C9.15544 9.44822 8.97698 9.55851 8.78057 9.62397L5.17295 10.8267L6.37571 7.21911C6.44117 7.02271 6.55147 6.84425 6.69786 6.69786C6.84425 6.55147 7.02271 6.44117 7.21911 6.37571L10.8267 5.17295Z" stroke-width="1.6" stroke-linecap="round" stroke="#62625A"/>
+</g>
+<defs>
+<clipPath id="clip0_0_30">
+<rect width="16" height="16" fill="white"/>
+</clipPath>
+</defs>
+</svg>
