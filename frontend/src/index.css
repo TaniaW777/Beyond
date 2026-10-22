@@ -1,0 +1,374 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Inter:Medium";
+  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+}
+@font-face {
+  font-family: "Inter:Regular";
+  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Inter:Semi Bold";
+  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+}
+@font-face {
+  font-family: "Lora:Italic";
+  src: url("https://static.figma.com/font/Lora-Italic_wght__2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+}
+
+@layer base {
+  html {
+    background: #fff;
+    scroll-behavior: smooth;
+  }
+  body {
+    min-width: 320px;
+    color: #0b0b0b;
+    font-family: "Inter:Regular", Arial, sans-serif;
+  }
+  button,
+  a {
+    cursor: pointer;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+  }
+  input::placeholder {
+    color: #62625a;
+    opacity: 1;
+  }
+}
+
+[data-name="Call to action"],
+[data-name="Main links"] > p,
+[data-name="Contact invitation"],
+[data-name="Example detail link"],
+[data-name="Get started — no account needed"],
+[data-name="Beyond wordmark"] {
+  cursor: pointer;
+}
+
+[data-name="Call to action"],
+[data-name="Get started — no account needed"],
+[data-name="Filter"],
+[data-name="Search"] {
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+[data-name="Call to action"]:hover,
+[data-name="Get started — no account needed"]:hover {
+  transform: translateY(-1px);
+}
+
+[data-name="Search"]:focus-within,
+[data-name="Filter"]:focus-within {
+  border-color: #292925;
+}
+
+.recovery {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  max-width: 720px;
+  margin: auto;
+  padding: 48px 32px;
+}
+.recovery img {
+  width: 130px;
+  margin-bottom: 40px;
+}
+.recovery .eyebrow {
+  font: 500 12px/1 "Inter:Medium", Arial, sans-serif;
+  letter-spacing: 0.04em;
+}
+.recovery .eyebrow::before {
+  content: "•";
+  color: #fdbf2d;
+  margin-right: 10px;
+}
+.recovery h1 {
+  font: 400 clamp(36px, 6vw, 64px)/1.05 "Inter:Regular", Arial, sans-serif;
+  letter-spacing: -0.03em;
+}
+.recovery > p:not(.eyebrow) {
+  color: #696963;
+  font-size: 16px;
+}
+.recovery button {
+  border-radius: 999px;
+  background: #fdbf2d;
+  padding: 16px 22px;
+  font-family: "Inter:Semi Bold", Arial, sans-serif;
+  font-size: 14px;
+}
+.recovery button.secondary {
+  margin-left: 10px;
+  background: white;
+  border: 1px solid #e4e3dc;
+}
+
+.error-state {
+  align-items: flex-start;
+  background: #f7f6f1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: clamp(32px, 8vw, 112px);
+}
+
+.error-state > img {
+  height: auto;
+  margin-bottom: 48px;
+  width: 160px;
+}
+
+.error-state .section-kicker {
+  color: #62625a;
+  font-family: "Inter:Semi Bold", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 18px;
+  text-transform: uppercase;
+}
+
+.error-state h1 {
+  font-family: "Inter:Medium", sans-serif;
+  font-size: clamp(44px, 6vw, 70px);
+  font-weight: 500;
+  line-height: 1.08;
+  max-width: 720px;
+}
+
+.error-state > p:not(.section-kicker) {
+  color: #62625a;
+  font-family: "Inter:Regular", sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
+  margin-top: 24px;
+}
+
+.error-action {
+  align-items: center;
+  background: #fdbf2d;
+  border-radius: 999px;
+  display: flex;
+  font-family: "Inter:Semi Bold", sans-serif;
+  font-size: 15px;
+  gap: 14px;
+  height: 52px;
+  margin-top: 32px;
+  padding: 0 24px;
+}
+
+.error-action img {
+  height: 18px;
+  width: 18px;
+}
+
+@media (max-width: 900px) {
+  [data-name="Navigation"] {
+    height: 80px;
+    padding-inline: 24px;
+  }
+
+  [data-name="Navigation"] [data-name="Main links"] {
+    display: none;
+  }
+
+  [data-name="Navigation"] > [data-name="Get started — no account needed"] {
+    padding-inline: 18px;
+  }
+
+  [data-name="Welcome to possibility"],
+  [data-name="Paths to explore"],
+  [data-name="Discover opportunities"],
+  [data-name="Understand your fit"],
+  [data-name="Practical next steps"],
+  [data-name="A more human way forward"],
+  [data-name="Why Beyond exists"],
+  [data-name="Frequently asked questions"],
+  [data-name="Footer"] {
+    padding-inline: 24px;
+  }
+
+  [data-name="Hero content"],
+  [data-name="Discover opportunities"] > [data-name="Introduction"],
+  [data-name="Understand your fit"],
+  [data-name="Guidance introduction"],
+  [data-name="A more human way forward"] > [data-name="Introduction"],
+  [data-name="Why Beyond exists"],
+  [data-name="Frequently asked questions"],
+  [data-name="Footer content"] {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  [data-name="Welcome message"],
+  [data-name="Section heading"],
+  [data-name="Heading"],
+  [data-name="FAQ introduction"],
+  [data-name="Brand"],
+  [data-name="Final invitation"] {
+    width: 100%;
+  }
+
+  [data-node-id="15:6217"] {
+    font-size: clamp(46px, 12vw, 64px);
+  }
+
+  [data-node-id="15:6218"],
+  [data-node-id="15:6256"],
+  [data-node-id="15:6295"],
+  [data-node-id="15:6554"] {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  [data-name="Student possibilities"] {
+    align-self: center;
+    height: min(126vw, 550px);
+    max-width: 590px;
+    transform: scale(min(1, calc((100vw - 48px) / 590)));
+    transform-origin: left top;
+    width: 590px;
+  }
+
+  [data-name="Promise strip"] {
+    flex-wrap: wrap;
+    gap: 20px 32px;
+  }
+
+  [data-name="Paths to explore"] > [data-name="Section introduction"],
+  [data-name="Browse invitation"],
+  [data-name="Guidance action"],
+  [data-name="Legal"] {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  [data-name="Opportunity categories"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  [data-name="Discovery filters"] {
+    align-items: stretch;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  [data-name="Discovery filters"] > [data-name="Search"] {
+    flex-basis: 100%;
+  }
+
+  [data-name="Example results"],
+  [data-name="Journey"],
+  [data-name="Reassurance principles"] {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  [data-name="Illustrative opportunity"],
+  [data-name="Guidance step"],
+  [data-name="Reassurance"] {
+    width: 100%;
+  }
+
+  [data-name="Eligibility preview"] {
+    padding: 22px;
+    width: 100%;
+  }
+
+  [data-name="Student story image"] {
+    height: min(94vw, 556px);
+    width: 100%;
+  }
+
+  [data-name="Student story image"] > [data-name="Learning together"] {
+    height: 100%;
+    width: 100%;
+  }
+
+  [data-name="An invitation to begin"] {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 36px;
+    padding: 64px 24px;
+  }
+
+  [data-node-id="15:6553"] {
+    font-size: clamp(42px, 11vw, 60px);
+  }
+
+  [data-name="Open horizon motif"] {
+    align-self: center;
+    max-width: 360px;
+    width: 100%;
+  }
+
+  [data-name="Legal links"] {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  [data-name="Beyond navigation"] {
+    padding-inline: 20px !important;
+  }
+  [data-name="Session navigation"] > *:not(:last-child) {
+    display: none;
+  }
+  [data-name="Session notice"] {
+    padding-inline: 20px !important;
+  }
+}
+
+@media (max-width: 560px) {
+  [data-name="Navigation"] [data-name="Get started — no account needed"] p {
+    display: none;
+  }
+
+  [data-name="Hero actions"] {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  [data-name="Opportunity categories"] {
+    grid-template-columns: 1fr;
+  }
+
+  [data-name="Discovery filters"] > [data-name="Filter"] {
+    flex: 1 1 calc(50% - 12px);
+    justify-content: space-between;
+  }
+
+  [data-name="Eligibility card"] {
+    padding: 22px;
+  }
+
+  [data-name="Contact invitation"],
+  [data-name="Actions"] {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
