@@ -1,6 +1,8 @@
 const assetPathPrefix = "./assets"
+const imgLearningTogether = `${assetPathPrefix}/b3005.png`
 const imgBeyondWordmark = `${assetPathPrefix}/ad021.svg`
 const imgLogOut = `${assetPathPrefix}/c723e.svg`
+const imgCompass = `${assetPathPrefix}/3285c.svg`
 
 export default function Component01StartYourNextChapter() {
   return (
@@ -95,7 +97,93 @@ export default function Component01StartYourNextChapter() {
         className="content-stretch flex flex-col gap-[36px] items-start overflow-clip pb-[72px] pt-[48px] px-[80px] relative shrink-0 w-full"
         data-node-id="27:17188"
         data-name="Page content"
-      />
+      >
+        <div
+          className="content-stretch flex gap-[80px] items-start overflow-clip relative shrink-0 w-full"
+          data-node-id="27:17196"
+          data-name="Questionnaire layout"
+        >
+          <div
+            className="content-stretch flex flex-col gap-[28px] items-start overflow-clip relative shrink-0 w-[340px]"
+            data-node-id="27:17197"
+            data-name="Welcoming guidance"
+          >
+            <div
+              className="bg-[#fff5d9] content-stretch flex flex-col gap-[20px] items-start overflow-clip p-[28px] relative rounded-[24px] shrink-0 w-full"
+              data-node-id="27:17198"
+              data-name="Introduction panel"
+            >
+              <div
+                className="relative shrink-0 size-[30px]"
+                data-node-id="27:19219"
+                data-name="compass"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgCompass}
+                />
+              </div>
+              <p
+                className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[1.3] min-w-full not-italic relative shrink-0 text-[24px] text-black w-[min-content]"
+                data-node-id="27:17200"
+              >
+                Start where you are.
+              </p>
+              <p
+                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#292925] text-[15px] w-[min-content]"
+                data-node-id="27:17201"
+              >
+                You don’t need a perfect plan or a polished story. These five
+                inputs help us connect your experience with possibilities worth
+                a closer look.
+              </p>
+              <div
+                className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
+                data-node-id="27:17202"
+                data-name="Divider"
+              />
+              <p
+                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#292925] text-[13px] w-[min-content]"
+                data-node-id="27:17203"
+              >
+                Your immediate priority sets the direction: analysis →
+                opportunities → action plan → weekly mission.
+              </p>
+            </div>
+            <div
+              className="h-[270px] relative rounded-[16px] shrink-0 w-[340px]"
+              data-node-id="27:17204"
+              data-name="Learning together"
+            >
+              <img
+                alt=""
+                className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[16px] size-full"
+                src={imgLearningTogether}
+              />
+            </div>
+            <p
+              className="[word-break:break-word] font-['Lora:Italic'] font-normal italic leading-[1.5] min-w-full relative shrink-0 text-[#62625a] text-[20px] w-[min-content]"
+              data-node-id="27:17205"
+            >
+              No perfect plan required.
+            </p>
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+              data-node-id="27:17206"
+            >
+              There’s no account and no saved progress for a later visit. Keep
+              this session open while exploring. You can manually download
+              reports before ending.
+            </p>
+          </div>
+          <div
+            className="content-stretch flex flex-[1_0_0] flex-col gap-[32px] items-start min-w-px overflow-clip relative"
+            data-node-id="27:17207"
+            data-name="Questionnaire"
+          />
+        </div>
+      </div>
       <div
         className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex font-normal items-start justify-between leading-[normal] overflow-clip px-[80px] py-[28px] relative shrink-0 text-[#62625a] w-full whitespace-nowrap"
         data-node-id="27:17245"
