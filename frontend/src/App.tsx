@@ -106,12 +106,6 @@ export default function App() {
     return () => window.removeEventListener("popstate", update)
   }, [])
 
-  React.useEffect(() => {
-    if (currentPath !== "/analysis" && currentPath !== "/analysis-in-progress") return
-    const timer = window.setTimeout(() => go("/profile"), 2200)
-    return () => window.clearTimeout(timer)
-  }, [currentPath])
-
   const Screen = routes[currentPath]
 
   const handleClick = (event: React.MouseEvent) => {
