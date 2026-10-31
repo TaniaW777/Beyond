@@ -17,6 +17,7 @@ const routes: Record<string, React.ComponentType<{
   "/app": Start,
   "/review": Review,
   "/analysis": Analysis,
+  "/analysis-in-progress": Analysis,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
@@ -29,7 +30,7 @@ const clickRoutes: Array<[RegExp, string]> = [
   [/advisor|ask anything/i, "/advisor"],
   [/guide$/i, "/guide"],
   [/edit inputs|edit (my )?answers/i, "/edit-inputs"],
-  [/review my inputs|back to inputs/i, "/review"],
+  [/review (my )?inputs|back to inputs/i, "/review"],
   [/regenerate analysis first|retry analysis|remove cv & retry/i, "/analysis"],
   [/cancel input changes/i, "/profile"],
   [/end session/i, "/"],
@@ -106,7 +107,7 @@ export default function App() {
   }, [])
 
   React.useEffect(() => {
-    if (currentPath !== "/analysis") return
+    if (currentPath !== "/analysis" && currentPath !== "/analysis-in-progress") return
     const timer = window.setTimeout(() => go("/profile"), 2200)
     return () => window.clearTimeout(timer)
   }, [currentPath])
