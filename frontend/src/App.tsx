@@ -2,6 +2,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from "react"
 import LandingPage from "./LandingPage"
 import Start from "./screens/17175"
 import Review from "./screens/17249"
+import Analysis from "./screens/17333"
 
 function normalizePath(rawPath: string): string {
   const p = rawPath.replace(/\/+$/, "")
@@ -15,6 +16,8 @@ const routes: Record<string, React.ComponentType<{
   "/start": Start,
   "/app": Start,
   "/review": Review,
+  "/analysis": Analysis,
+  "/analysis-in-progress": Analysis,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
@@ -27,7 +30,7 @@ const clickRoutes: Array<[RegExp, string]> = [
   [/advisor|ask anything/i, "/advisor"],
   [/guide$/i, "/guide"],
   [/edit inputs|edit (my )?answers/i, "/edit-inputs"],
-  [/review my inputs|back to inputs/i, "/review"],
+  [/review (my )?inputs|back to inputs/i, "/review"],
   [/regenerate analysis first|retry analysis|remove cv & retry/i, "/analysis"],
   [/cancel input changes/i, "/profile"],
   [/end session/i, "/"],
@@ -102,12 +105,6 @@ export default function App() {
     window.addEventListener("popstate", update)
     return () => window.removeEventListener("popstate", update)
   }, [])
-
-  React.useEffect(() => {
-    if (currentPath !== "/analysis") return
-    const timer = window.setTimeout(() => go("/profile"), 2200)
-    return () => window.clearTimeout(timer)
-  }, [currentPath])
 
   const Screen = routes[currentPath]
 
