@@ -2,6 +2,9 @@ const assetPathPrefix = "./assets"
 const imgBeyondWordmark = `${assetPathPrefix}/ad021.svg`
 const imgLogOut = `${assetPathPrefix}/c723e.svg`
 const imgMarker = `${assetPathPrefix}/e958e.svg`
+const imgOrbitMotif = `${assetPathPrefix}/c636d.svg`
+const imgInfo = `${assetPathPrefix}/2e2a7.svg`
+const imgPencil = `${assetPathPrefix}/86a21.svg`
 
 export default function Component03AnalysisInProgress() {
   return (
@@ -350,6 +353,91 @@ export default function Component03AnalysisInProgress() {
                 >
                   Pending · depends on all prior reports
                 </p>
+              </div>
+            </div>
+          </div>
+          <div
+            className="content-stretch flex flex-[1_0_0] flex-col gap-[26px] items-start min-w-px overflow-clip relative"
+            data-node-id="27:17389"
+            data-name="While you wait"
+          >
+            <div
+              className="h-[180px] relative shrink-0 w-[320px]"
+              data-node-id="27:17390"
+              data-name="Orbit motif"
+            >
+              <img
+                alt=""
+                className="absolute block inset-0 max-w-none size-full"
+                src={imgOrbitMotif}
+              />
+            </div>
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#292925] text-[15px] w-[min-content]"
+              data-node-id="27:17394"
+            >
+              We’ll separate evidence from assumptions, and show what still
+              needs checking. Recommendations are a starting point; providers
+              decide eligibility, funding and admissions.
+            </p>
+            <div
+              className="bg-[#fff5d9] content-stretch flex gap-[14px] items-start overflow-clip p-[20px] relative rounded-[8px] shrink-0 w-full"
+              data-node-id="27:17395"
+              data-name="Guidance note"
+            >
+              <div
+                className="relative shrink-0 size-[20px]"
+                data-node-id="27:19249"
+                data-name="info"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgInfo}
+                />
+              </div>
+              <div
+                className="[word-break:break-word] content-stretch flex flex-[1_0_0] flex-col gap-[5px] items-start min-w-px not-italic overflow-clip relative"
+                data-node-id="27:17397"
+                data-name="Message"
+              >
+                <p
+                  className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[14px] text-black w-full"
+                  data-node-id="27:17398"
+                >
+                  Stay in this session
+                </p>
+                <p
+                  className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink-0 text-[#62625a] text-[13px] w-full"
+                  data-node-id="27:17399"
+                >
+                  There’s no background delivery or saved progress after
+                  leaving. Review each report before relying on it. This example
+                  does not represent a live search.
+                </p>
+              </div>
+            </div>
+            <div
+              className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+              data-node-id="27:17400"
+              data-name="Action"
+            >
+              <p
+                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                data-node-id="27:17401"
+              >
+                Review my inputs
+              </p>
+              <div
+                className="relative shrink-0 size-[18px]"
+                data-node-id="27:19252"
+                data-name="pencil"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgPencil}
+                />
               </div>
             </div>
           </div>
