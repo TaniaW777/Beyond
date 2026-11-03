@@ -24,6 +24,8 @@ const routes: Record<string, React.ComponentType<{
   "/strategic-analysis": Profile,
   "/strategic-profile-analysis": Profile,
   "/opportunities": Opportunities,
+  "/opportunity-scout": Opportunities,
+  "/personalized-opportunity-scout": Opportunities,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
