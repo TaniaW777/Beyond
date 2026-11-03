@@ -20,6 +20,8 @@ const routes: Record<string, React.ComponentType<{
   "/analysis": Analysis,
   "/analysis-in-progress": Analysis,
   "/profile": Profile,
+  "/strategic-analysis": Profile,
+  "/strategic-profile-analysis": Profile,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
