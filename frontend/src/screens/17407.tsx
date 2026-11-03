@@ -4,6 +4,8 @@ const imgLogOut = `${assetPathPrefix}/c723e.svg`
 const imgMarker = `${assetPathPrefix}/e958e.svg`
 const imgDownload = `${assetPathPrefix}/21360.svg`
 const imgInfo = `${assetPathPrefix}/2e2a7.svg`
+const imgPencil = `${assetPathPrefix}/86a21.svg`
+const imgArrowUpRight = `${assetPathPrefix}/d5a5d.svg`
 
 export default function Component04YourStrategicProfileAnalysis() {
   return (
@@ -297,6 +299,225 @@ export default function Component04YourStrategicProfileAnalysis() {
           data-node-id="27:17450"
           data-name="Report reading layout"
         >
+          <div
+            className="content-stretch flex flex-col gap-[22px] items-start overflow-clip pt-[8px] relative shrink-0 w-[252px]"
+            data-node-id="27:17451"
+            data-name="Report contents"
+          >
+            <p
+              className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
+              data-node-id="27:17452"
+            >
+              IN THIS REPORT
+            </p>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17453"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17454"
+              >
+                01
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17455"
+              >
+                Profile Snapshot
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17456"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17457"
+              >
+                02
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17458"
+              >{`Core Strengths & Competitive Advantages`}</p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17459"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17460"
+              >
+                03
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17461"
+              >
+                Technical Capabilities
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17462"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17463"
+              >
+                04
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17464"
+              >{`Leadership & Impact Trajectory`}</p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17465"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17466"
+              >
+                05
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17467"
+              >{`Academic & Research Profile`}</p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17468"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17469"
+              >
+                06
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17470"
+              >
+                Professional Readiness
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17471"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17472"
+              >
+                07
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17473"
+              >
+                Global Competitiveness Assessment
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17474"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17475"
+              >
+                08
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17476"
+              >
+                Strategic Positioning
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17477"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17478"
+              >
+                09
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17479"
+              >{`Critical Gaps & Vulnerabilities`}</p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17480"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17481"
+              >
+                10
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17482"
+              >
+                Inferred Potential
+              </p>
+            </div>
+            <div
+              className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
+              data-node-id="27:17483"
+              data-name="Divider"
+            />
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+              data-node-id="27:17484"
+            >
+              Based on this session’s five inputs. Guidance, not an admissions
+              decision. Edit inputs to change direction.
+            </p>
+            <div
+              className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+              data-node-id="27:17485"
+              data-name="Action"
+            >
+              <p
+                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                data-node-id="27:17486"
+              >
+                Edit inputs
+              </p>
+              <div
+                className="relative shrink-0 size-[18px]"
+                data-node-id="27:19264"
+                data-name="pencil"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgPencil}
+                />
+              </div>
+            </div>
+          </div>
           <div
             className="content-stretch flex flex-[1_0_0] flex-col gap-[4px] items-start min-w-px overflow-clip relative"
             data-node-id="27:17488"
@@ -944,6 +1165,54 @@ export default function Component04YourStrategicProfileAnalysis() {
                   regenerate the reports rather than following a contradictory
                   Master’s-first plan.
                 </p>
+              </div>
+            </div>
+            <div
+              className="bg-[#f7f6f1] content-stretch flex gap-[28px] items-center overflow-clip p-[28px] relative rounded-[16px] shrink-0 w-full"
+              data-node-id="27:17583"
+              data-name="Next step"
+            >
+              <div
+                className="[word-break:break-word] content-stretch flex flex-[1_0_0] flex-col gap-[10px] items-start min-w-px not-italic overflow-clip relative"
+                data-node-id="27:17584"
+                data-name="Invitation"
+              >
+                <p
+                  className="font-['Inter:Medium'] font-medium leading-[1.3] relative shrink-0 text-[24px] text-black w-full"
+                  data-node-id="27:17585"
+                >
+                  Turn clarity into a few good possibilities.
+                </p>
+                <p
+                  className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink-0 text-[#62625a] text-[15px] w-full"
+                  data-node-id="27:17586"
+                >
+                  Explore 12 example routes ranked by compatibility with Maya’s
+                  priority, not prestige.
+                </p>
+              </div>
+              <div
+                className="bg-[#fdbf2d] content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+                data-node-id="27:17587"
+                data-name="Action"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                  data-node-id="27:17588"
+                >
+                  Explore opportunities
+                </p>
+                <div
+                  className="relative shrink-0 size-[18px]"
+                  data-node-id="27:19267"
+                  data-name="arrow-up-right"
+                >
+                  <img
+                    alt=""
+                    className="absolute block inset-0 max-w-none size-full"
+                    src={imgArrowUpRight}
+                  />
+                </div>
               </div>
             </div>
           </div>
