@@ -281,6 +281,144 @@ export default function Component05YourPersonalizedOpportunityScoutReport() {
           data-name="Report reading layout"
         >
           <div
+            className="content-stretch flex flex-col gap-[22px] items-start overflow-clip pt-[8px] relative shrink-0 w-[252px]"
+            data-node-id="27:17635"
+            data-name="Report contents"
+          >
+            <p
+              className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
+              data-node-id="27:17636"
+            >
+              IN THIS REPORT
+            </p>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17637"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17638"
+              >
+                01
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17639"
+              >
+                Your search direction
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17640"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17641"
+              >
+                02
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17642"
+              >
+                12 ranked opportunities
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17643"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17644"
+              >
+                03
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17645"
+              >
+                Verify before shortlisting
+              </p>
+            </div>
+            <div
+              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+              data-node-id="27:17646"
+              data-name="Contents entry"
+            >
+              <p
+                className="leading-[normal] relative shrink-0 text-[#62625a] text-[12px] w-[22px]"
+                data-node-id="27:17647"
+              >
+                04
+              </p>
+              <p
+                className="flex-[1_0_0] leading-[1.5] min-w-px relative text-[13px] text-black"
+                data-node-id="27:17648"
+              >
+                Next: your action plan
+              </p>
+            </div>
+            <div
+              className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
+              data-node-id="27:17649"
+              data-name="Divider"
+            />
+            <p
+              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-full not-italic relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+              data-node-id="27:17650"
+            >
+              Based on this session’s five inputs. Guidance, not an admissions
+              decision. Edit inputs to change direction.
+            </p>
+            <div
+              className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+              data-node-id="27:17651"
+              data-name="Action"
+            >
+              <p
+                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                data-node-id="27:17652"
+              >
+                Edit inputs
+              </p>
+              <div
+                className="relative shrink-0 size-[18px]"
+                data-node-id="27:19276"
+                data-name="pencil"
+              >
+                <img
+                  alt=""
+                  className="absolute block inset-0 max-w-none size-full"
+                  src={imgPencil}
+                />
+              </div>
+            </div>
+            <div
+              className="[word-break:break-word] bg-[#f7f6f1] content-stretch flex flex-col gap-[10px] items-start not-italic overflow-clip p-[20px] relative rounded-[16px] shrink-0 w-full"
+              data-node-id="27:17654"
+              data-name="Session shortlist"
+            >
+              <p
+                className="font-['Inter:Medium'] font-medium leading-[normal] relative shrink-0 text-[18px] text-black whitespace-nowrap"
+                data-node-id="27:17655"
+              >
+                Shortlist · 0
+              </p>
+              <p
+                className="font-['Inter:Regular'] font-normal leading-[1.65] min-w-full relative shrink-0 text-[#62625a] text-[13px] w-[min-content]"
+                data-node-id="27:17656"
+              >
+                Add routes while exploring. This shortlist exists only in the
+                current session and won’t carry over.
+              </p>
+            </div>
+          </div>
+          <div
             className="content-stretch flex flex-[1_0_0] flex-col gap-[4px] items-start min-w-px overflow-clip relative"
             data-node-id="27:17657"
             data-name="Report body"
@@ -2369,6 +2507,54 @@ export default function Component05YourPersonalizedOpportunityScoutReport() {
                     alt=""
                     className="absolute block inset-0 max-w-none size-full"
                     src={imgRefreshCw}
+                  />
+                </div>
+              </div>
+            </div>
+            <div
+              className="bg-[#f7f6f1] content-stretch flex gap-[28px] items-center overflow-clip p-[28px] relative rounded-[16px] shrink-0 w-full"
+              data-node-id="27:17982"
+              data-name="Next step"
+            >
+              <div
+                className="[word-break:break-word] content-stretch flex flex-[1_0_0] flex-col gap-[10px] items-start min-w-px not-italic overflow-clip relative"
+                data-node-id="27:17983"
+                data-name="Invitation"
+              >
+                <p
+                  className="font-['Inter:Medium'] font-medium leading-[1.3] relative shrink-0 text-[24px] text-black w-full"
+                  data-node-id="27:17984"
+                >
+                  A shortlist is only the beginning.
+                </p>
+                <p
+                  className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink-0 text-[#62625a] text-[15px] w-full"
+                  data-node-id="27:17985"
+                >
+                  Turn the most promising routes into a measured 6–12-month
+                  preparation plan.
+                </p>
+              </div>
+              <div
+                className="bg-[#fdbf2d] content-stretch flex gap-[12px] h-[52px] items-center justify-center overflow-clip px-[22px] relative rounded-[100px] shrink-0"
+                data-node-id="27:17986"
+                data-name="Action"
+              >
+                <p
+                  className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                  data-node-id="27:17987"
+                >
+                  Open action plan
+                </p>
+                <div
+                  className="relative shrink-0 size-[18px]"
+                  data-node-id="27:19327"
+                  data-name="arrow-up-right"
+                >
+                  <img
+                    alt=""
+                    className="absolute block inset-0 max-w-none size-full"
+                    src={imgArrowUpRight}
                   />
                 </div>
               </div>
