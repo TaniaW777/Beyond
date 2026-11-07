@@ -11,6 +11,7 @@ import WeeklyMission from "./screens/18376"
 import AdvisorChat from "./screens/18615"
 import ManagementGuide from "./screens/18730"
 import EditInputs from "./screens/18870"
+import RecoverAndContinue from "./screens/18992"
 
 function normalizePath(rawPath: string): string {
   const p = rawPath.replace(/\/+$/, "")
@@ -38,6 +39,7 @@ const routes: Record<string, React.ComponentType<{
   "/advisor": AdvisorChat,
   "/guide": ManagementGuide,
   "/edit-inputs": EditInputs,
+  "/recover": RecoverAndContinue,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
