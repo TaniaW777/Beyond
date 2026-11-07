@@ -7,6 +7,7 @@ import Profile from "./screens/17407"
 import Opportunities from "./screens/17594"
 import OpportunityDetail from "./screens/17993"
 import ActionPlan from "./screens/18160"
+import WeeklyMission from "./screens/18376"
 
 function normalizePath(rawPath: string): string {
   const p = rawPath.replace(/\/+$/, "")
@@ -30,6 +31,7 @@ const routes: Record<string, React.ComponentType<{
   "/personalized-opportunity-scout": Opportunities,
   "/opportunity": OpportunityDetail,
   "/action-plan": ActionPlan,
+  "/mission": WeeklyMission,
 }
 
 const clickRoutes: Array<[RegExp, string]> = [
