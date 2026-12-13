@@ -157,9 +157,11 @@ ProfileAnalysis (2A) + VerifiedOpportunity (2C)
   (only evidenced contradictions produce INELIGIBLE; unknown never rejects).
 - **Scores:** compatibility = weighted result over KNOWN dimensions only
   (UNKNOWN/NOT_APPLICABLE excluded from numerator and denominator); confidence =
-  share of weight actually evaluable. (0,0) for fully-unknown — never a false
-  positive. Weights: degree 20, field 20, career 15, eligibility 15, funding 15,
-  deadline 5, research 5, professional 5, leadership 5.
+  percentage share of total weight (`TOTAL_WEIGHT = 105`) actually evaluable,
+  normalized as `round(100 * known_weight / TOTAL_WEIGHT)`. (0,0) for
+  fully-unknown — never a false positive. Weights: degree 20, field 20, career
+  15, eligibility 15, funding 15, deadline 5, research 5, professional 5,
+  leadership 5.
 - **Deadlines:** past/stale = EXPIRED_PREP_TARGET — never ranked as immediately
   actionable, never converted to an inferred next-cycle date.
 - **Funding:** verified coverage wording only; 'scholarship available' ≠
