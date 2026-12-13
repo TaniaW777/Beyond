@@ -1,0 +1,134 @@
+# Beyond — Project Roadmap
+
+Sequential path from Beyond's current uncommitted Phase 2B implementation state to a verified v1 release, followed by non-blocking hygiene and explicitly deferred post-v1 work.
+
+**Current baseline:** See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [GIT_RECOVERY_PLAN.md](./GIT_RECOVERY_PLAN.md).  
+**Invariants (must never break):** Approved UI/Figma layouts & 4 form fields preserved; S1 protected files untouched without explicit user authorization; S2 limits/slots/budget and `--workers 1` preserved; no live Groq calls or Git writes without user authorization.
+
+---
+
+## A. Release-Critical Work (Critical Path to v1)
+
+### Milestone M1 — User Visual Review & Open Release Decisions (`S4-6`, `D5`, `RELEASE_READINESS.md` §1)
+- **Objective:** Obtain user sign-off on the 12 bound screens and unblock deployment/validation decisions.
+- **Current status:** `Blocked` (waiting on user review).
+- **Tasks:**
+  1. User reviews `C:/Users/Tania/Desktop/beyond-visual-review/index.html` and `REPORT.md` (`S4-6`).
+  2. Resolve open UI wording items (internal field names in cards/details, action-plan `'Verify before relying on it'` formatting, duplicate `'Back to your opportunities'` button, `/recover` empty-state wording) — implement copy/data tweaks only if user authorizes.
+  3. Decide `D5` hosting target (single-worker Python 3.13 + reverse proxy), `S5-2` Linux test location, and `DQ9` Groq run authorization.
+- **Dependencies:** None (gallery already generated).
+- **Deliverables:** Approved `S4-6` / `S4-7`; confirmed `D5`, `S5-2`, and `DQ9` decisions.
+- **Acceptance criteria:** Every screen (`F4`–`F12`, `R4`, `S4-6`) approved; hosting & test decisions recorded.
+- **Tests:** Re-run `pnpm test`, `tsc`, `pnpm build`, and responsive/cursor checks only if M1 triggers any frontend text/class edits.
+- **Responsible agent:** User (decisions/review) + Lead (if authorized wording adjustments follow).
+- **Complexity:** Low.
+- **Blocking risks:** Scope expansion into UI redesign (must stay strictly within §10 copy/data bounds).
+
+### Milestone M2 — P0 Pre-DQ9 Reliability & Correctness Fixes *(Complete — 2026-12-13)*
+- **Objective:** Eliminate confirmed defects that invalidate `DQ9` reporting, threaten cross-session advisor isolation, or silently disable the advisor guard.
+- **Current status:** `Complete` (2026-12-13; verified across `973` backend tests including `217` targeted M2 tests, `5/5` concurrency repeat runs, and independent QA review).
+- **Tasks:**
+  1. **`[Done]` Fix `backend/tools/dq9_report.py` & `backend/tests/test_dq9_three_objective_journey.py`:** Fixed `OpportunityNextSteps.name` field lookup, added `is_strong_priority_label()` (`high-priority`, `strong fit`, `future-cycle preparation target`, excluding `moderate fit`), validated populated `candidate_id`s, surfaced `"<missing>"` evidence cleanly, and added non-empty passing/failing regression coverage.
+  2. **`[Done]` Fix `AdvisorService` context race & truncation (`backend/app/advisor/chat.py`, `backend/app/advisor/context.py`):** Removed `self._current_context` write during `chat()` and passed explicit `context` to `_parse()` (`test_advisor_concurrency.py`); replaced raw `[:MAX_CONTEXT_CHARS]` slicing with 5-stage deterministic compaction preserving `report_2e.entries` and `recommendation_buckets` (`test_advisor_context_compaction.py`).
+  3. **`[Done]` Harden advisor guard scanning (`backend/app/advisor/chat.py`):** Extended checks across `answer`, `key_considerations`, `facts_used`, `uncertainties`, `next_steps`, and `disclaimer`, with newline/semicolon/abbreviation-safe sentence splitting, lowercase-connector + numeric opportunity phrase extraction, exact/possessive allowed-name matching, `\b` ID boundaries, case-insensitive URL checks, and removed `"verified"` negative-bypass risk (`test_advisor_guard_fields.py`).
+- **Dependencies:** None (backend/tools only; zero UI or S1 protected-file impact).
+- **Deliverables:** Patched `dq9_report.py`, `chat.py`, `context.py`, `test_dq9_three_objective_journey.py`, plus new `test_advisor_concurrency.py`, `test_advisor_context_compaction.py`, and `test_advisor_guard_fields.py`.
+- **Acceptance criteria:** Concurrent advisor calls cannot cross-contaminate context (`5/5` repeat pass); 5-opportunity dense context & giant buckets produce valid single-line JSON ≤ 14k chars preserving `report_2e.entries`; `dq9_report.checks()` passes/fails accurately on non-empty `opportunity_next_steps`; guard covers all 5+1 fields; full backend suite passes (`973 passed, 0 failed`).
+- **Tests:** Backend `pytest -q -p no:cacheprovider` from `backend/` (`973 passed`, `217` targeted M2 tests, `5/5` concurrency stress runs).
+- **Responsible agent:** Lead Orchestrator + `Agent A`, `Agent B`, `Agent C` (implementers) + `Agent D` (independent QA reviewer).
+- **Complexity:** Medium.
+- **Blocking risks:** Resolved cleanly; live Groq wording still verified during `M5` (`DQ9`).
+
+### Milestone M3 — P1 Contract, Matching & Timeout Alignment *(next authorized code milestone; parallelizable with M1)*
+- **Objective:** Align `ObjectiveType`, `ClaimCategory`/compensation, `scoring.py` weights, and client/provider timeouts so schema, matching, and long LLM calls behave consistently under real Groq latency.
+- **Current status:** `Not started`.
+- **Tasks:**
+  1. **Unify `ObjectiveType` taxonomy & match contract:** Reconcile `grant` vs `training`/`competition` across `schemas.py`, `objectives.py`, `queries.py` (including gating `intent.funding_requirement` so `"fully funded"` is not injected into `job`/`internship` queries), `matching/normalize.py`, and `frontend/src/api/types.ts`; add `OpportunityMatch.objective_ids` to `types.ts` and `match.json` validation to `contract.test.ts`.
+  2. **Fix `scoring.py` 105-weight sum & DQ5 `ClaimCategory` alignment:** Normalize `WEIGHTS` in `backend/app/matching/scoring.py` to sum to `100` (keeping `confidence_score <= 100`); add `opportunity_type` and `compensation` to `ClaimCategory` (with safe fallback in `_claim`), evaluate compensation from verified claims rather than unverified `raw_details` (`matcher.py:506`), and refine `reporting/generator.py:339-340` empty-report limitation wording.
+  3. **Align client vs backend LLM timeouts & dev host:** Align `TIMEOUTS_MS.profile`/`chat` (`90s`) vs `GroqProvider` (`180s`) so slow valid Groq calls don't abort client-side while backend commits, and default `vite.config.ts` dev host to `127.0.0.1` (`FIGMA_DEV_SERVER_HOST` overrideable).
+  4. **Regenerate contract fixtures:** Run `BEYOND_WRITE_FIXTURES=1` if any serialized response shape/values changed.
+- **Dependencies:** Should land before `M4` (Git publication) and `M5` (`DQ9`) so `DQ9` tests the corrected contract and scoring.
+- **Deliverables:** Updated schemas/matcher/scorer/queries/types/endpoints/fixtures + unit/contract tests.
+- **Acceptance criteria:** `confidence_score` never exceeds `100`; `ObjectiveType` identical across Python & TypeScript; `contract.test.ts` covers `match.json`; `pytest`, `tsc`, `pnpm test`, `pnpm build` all green.
+- **Tests:** Backend `pytest` + frontend `tsc`, `pnpm test`, `pnpm build`.
+- **Responsible agent:** Backend Implementer + Frontend Type/Contract Agent + Independent Reviewer.
+- **Complexity:** Medium.
+- **Blocking risks:** Changing `WEIGHTS` or `ClaimCategory` requires careful verification of existing 2D/2E/DQ5 assertions (`CLAUDE.md` rule: never weaken existing tests without documented justification).
+
+### Milestone M4 — Git Recovery, Documentation Sync & PR Publication
+- **Objective:** Safely commit all local work onto a clean branch off `origin/main`, sync documentation (`README.md`, `EXECUTION_PLAN.md`, `EXECUTION_LOG.md`, `PROJECT_STATUS.md`), and open a single PR without risking `main`.
+- **Current status:** `Not started` (plan ready in [GIT_RECOVERY_PLAN.md](./GIT_RECOVERY_PLAN.md)).
+- **Tasks:**
+  1. Refresh stale docs (`README.md`, `main.py` docstrings, `RELEASE_READINESS.md` file count & §4.2, `EXECUTION_PLAN.md` §2–§4/DQ summary) so committed docs accurately match code.
+  2. User executes [GIT_RECOVERY_PLAN.md](./GIT_RECOVERY_PLAN.md) manually: `git fetch origin`, backup uncommitted files, switch to `release/phase2b-integration` at `origin/main`, commit Batches 1–6 cleanly, run full verification, push, and open PR.
+- **Dependencies:** M1 (if M1 creates any wording edits), M2, M3; **requires user to execute all Git commands**.
+- **Deliverables:** Clean working tree on `release/phase2b-integration`, PR targeting `main`.
+- **Acceptance criteria:** `git status` clean; `pytest`, `tsc`, `pnpm test`, `pnpm build`, bundle secret scan, and S1 hash checks pass on the pushed branch.
+- **Tests:** Full backend + frontend suites on the final commit stack.
+- **Responsible agent:** Lead (doc sync) + **User** (all Git write operations).
+- **Complexity:** Low–Medium.
+- **Blocking risks:** Dirty working tree switch if `origin/main` diverges before user fetches (mitigated by `git diff --quiet HEAD origin/main` pre-check & backup in `GIT_RECOVERY_PLAN.md`).
+
+### Milestone M5 — Real-Provider Validation (`DQ9`)
+- **Objective:** Validate real Groq inference, `browser_search` JSON extraction, objective parsing (`U1`–`U4`), rate-limit/429 resilience (`H1`–`H2`), and live advisor wording end to end.
+- **Current status:** `Blocked` (requires user Groq authorization and local `backend/.env`).
+- **Tasks:**
+  1. User provides `backend/.env` with `GROQ_API_KEY` (never committed) and authorizes the ~60-call 3-journey protocol (`RELEASE_READINESS.md` §3).
+  2. Run `uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1` + `pnpm dev` and execute the 3 benchmark journeys.
+  3. Run `backend.tools.dq9_report` after each journey; record `U1`–`U4`, `H1`–`H2`, `duration_ms`, and settle `Q8` / `Q13`.
+- **Dependencies:** M2, M3, M4 (or pre-merge local run), user authorization.
+- **Deliverables:** Completed `dq9_run1..3.md` reports (kept outside Git), settled `Q8`/`Q13` decisions, updated `EXECUTION_LOG.md`.
+- **Acceptance criteria:** Every `dq9_report` check is `PASS` or `n/a`; 0 wrong-type leaks; honest labels/unknowns; advisor obeys epistemic rules.
+- **Tests:** Live manual 3-journey browser/API run + `dq9_report.py`.
+- **Responsible agent:** User (API authorization & key) + Lead/QA (report review).
+- **Complexity:** Medium.
+- **Blocking risks:** Groq free-tier quota exhaustion mid-run or target sites blocking fetches.
+
+### Milestone M6 — Linux Verification & Production Deployment (`S5-1`–`S5-5`)
+- **Objective:** Verify S1 DNS safety on Linux, deploy single-worker backend + built frontend behind HTTPS reverse proxy, and verify live production behavior.
+- **Current status:** `Blocked` (`S5-2` no Linux env; `S5-3`–`S5-5` waiting on `D5` hosting).
+- **Tasks:**
+  1. **`S5-2`:** Run `pytest tests/test_safe_http.py` and live `DnsResolver` lookup on Linux target host (or user-approved `python:3.13` Docker container).
+  2. **`S5-1` / `S5-3` / `S5-4`:** Provision server `.env`, install `requirements.txt -c constraints.txt`, run `uvicorn ... --workers 1`, configure HTTPS reverse proxy (`X-Forwarded-For` + `TRUSTED_PROXY_HOPS`, SPA `index.html` fallback, read timeout ≥ `600s`–`1,020s` tuned from `DQ9` `duration_ms`).
+  3. **`S5-5`:** Verify `/health`, `/api/status`, per-IP proxy limits, bundle secret scan, 1 real journey, and check `AI_DISCLOSURE` (`frontend/src/copy.ts`) against Groq's published privacy/retention terms.
+- **Dependencies:** M1 (`D5`), M4 (PR merged), M5 (`DQ9` timing data); requires user deployment authorization.
+- **Deliverables:** Running production deployment; logged `S5-2` and `S5-5` verification evidence.
+- **Acceptance criteria:** All 6 release criteria in `EXECUTION_PLAN.md` §9 satisfied.
+- **Tests:** Linux `test_safe_http.py`, production `/health` & `/api/status`, 1 real E2E journey, per-IP limit test behind proxy.
+- **Responsible agent:** User (infrastructure/deployment authorization) + Lead/QA.
+- **Complexity:** Medium–High.
+- **Blocking risks:** Proxy timeout drops on `/api/discover`, misconfigured `TRUSTED_PROXY_HOPS`, or Groq terms mismatch requiring disclosure copy update.
+
+---
+
+## B. Important but Non-Blocking Work (Quality & Coverage Hardening)
+
+| ID | Task | Why Useful | Dependencies | Complexity | Verification |
+|---|---|---|---|---|---|
+| **NB1** | Expand `frontend/src/screens/results.test.tsx` & `App.test.tsx` | Cover untested §7.6 discovery banners (`partial`, `search_busy`, `fallback_success`), `Advisor` subfields/suggested prompts, `Detail` source link, and `SessionLostNotice` across all routes (`R4`). | None | Low | `pnpm test` passes with new assertions. |
+| **NB2** | Fix Vitest single-file quirk (`frontend/src/test/setup.ts`) & `test_limits.py:380` load flakiness | Allows fast per-file test runs (`pnpm exec vitest run <file>`) and reduces CI timing noise. | None | Low | `pnpm exec vitest run src/api/client.test.ts` passes. |
+| **NB3** | Wrap `Limiter._admit` step 2 in `try/except`, replace `@app.on_event("startup")` with `lifespan`, and persist `names` or retry details across reload | Eliminates plain Starlette 500 edge case, removes FastAPI deprecation warning, improves reload UX on failed verify rows. | None | Low | Backend `pytest` + `state.test.ts` pass. |
+| **NB4** | Resolve `LandingPage.tsx` static `Discovery filters` / footer & `ui/report.tsx` TOC anchor scrolling | Improves usability if user authorizes minor behavior wiring without altering Figma visual styling. | User approval (`CLAUDE.md` UI rule) | Low | `pnpm test` + visual check. |
+| **NB5** | Code-split frontend bundle to clear Vite >500 kB chunk warning & review `httpx` in `backend/requirements.txt` | Smaller initial bundle; leaner prod venv (note: `requirements.txt` is S1-protected — needs explicit approval). | User approval for `requirements.txt` | Low | `pnpm build` clean; clean prod venv `pip check`. |
+
+---
+
+## C. Deferred Future Development (Post-v1 Backlog — Require Explicit Authorization)
+
+1. **CV Upload, Parsing & CV-in-Analysis (`B3`, `B4`, Decision `D2`):** `PUT/GET/DELETE /api/session/{id}/cv`, `pypdf` / `defusedxml` integration, PII redaction, and fenced CV prompt injection guards.
+2. **Non-HTML Official Document Extraction (`fetcher.py`):** Safely parse official PDF/DOCX program calls (`OFFICIAL_DOCUMENT`).
+3. **Weekly Strategic Mission Generation (Screen 08 `/mission`):** Backend generator and interactive weekly refresh flow.
+4. **PDF / Report Export:** Enable download actions on `/profile`, `/action-plan`, and `/guide`.
+5. **Opportunity-Specific Advisor UI & User-Link Ingestion:** Expose `opportunity_id` focus selector on `/opportunity` → `/advisor`, and wire `UserLinksSource.add_link` endpoint/UI.
+6. **Multi-Provider LLM Failover & Multi-Worker Persistence:** Implement Cloudflare Workers AI / OpenRouter providers (`llm/groq.py`), optional Redis session/rate-limit store for multi-worker scaling, and optional accounts/history.
+
+---
+
+## Critical Path & Parallel Execution Map
+
+```text
+Critical Path:  [M1 Visual Review / Decisions] ──┐
+                [M2 P0 Fixes (DONE)] ─► [M3 P1] ─┼─► [M4 Git Commit & PR] ─► [M5 DQ9 Live Groq] ─► [M6 S5-2 Linux + Deploy]
+                                                 │
+Parallelizable:  M1 (User) ║ M3 (Backend/Frontend types) ║ NB1–NB3 (QA/Tech Debt)
+```
