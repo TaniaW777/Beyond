@@ -4,14 +4,14 @@
 
 | | |
 |---|---|
-| Phase | M2, M2.5 & M3 COMPLETED (`2026-12-13`, 6/6 P1 issues + interactive landing-page exploration filters) |
-| Current task | User 3-push M3 publication on `release/phase2b-integration`, PR review to `main`, M1 S4-6 visual review, then M5 live Groq DQ9 |
-| Last completed | 2026-12-13: M3 finalized (Issues 1–6 incl. `TOTAL_WEIGHT = 105` confidence normalization + functional landing-page exploration filters; `992` backend / `237` frontend tests green) |
-| Next task | User publishes M3 across 3 organized pushes (`30` files; `backend/requirements.txt` local-only), reviews PR to `main`, and completes M1 `S4-6` before M5 `DQ9` |
+| Phase | M2, M2.5, M3 & M4 COMPLETED (`2026-12-13`; M3 merged into `origin/main` `d4251883`; M4 documentation sync ready on `docs/m4-documentation-sync`) |
+| Current task | User PR review & merge of `docs/m4-documentation-sync` → `main`, M1 S4-6 visual review, then M5 live Groq DQ9 |
+| Last completed | 2026-12-13: M4 documentation synchronization (`README.md`, `RELEASE_READINESS.md`, `backend/app/main.py` docstrings/comments, `PROJECT_ROADMAP.md`, `EXECUTION_LOG.md`) |
+| Next task | User reviews & merges `docs/m4-documentation-sync` → `main` and completes M1 `S4-6` before M5 `DQ9` |
 | Blocked | DQ9 real run (Groq authorization); S4-6/S4-7 (visual review); S5-3/S5-4 (hosting, D5); S5-2 (no Linux env) |
-| Waiting on user | Manual 3-push publication of M3 (`C1.1–C3.2`), explicit decisions on `backend/requirements.txt`, PR merge `release/phase2b-integration` → `main`, and M1 `S4-6` |
-| Last full run | 2026-12-13 (post-M3): backend `pytest` `992 passed, 0 failed, 0 skipped` (3 warnings); frontend `tsc --noEmit` exit 0, `pnpm test` `237 passed, 0 failed` (13 files), `vite build` exit 0, desktop & mobile (`375×812`) live browser check pass (`0` console/network errors) |
-| Repository | branch `release/phase2b-integration`, HEAD `b4a2f77e415f4b166d87d1b5ae35bdbe9d1d55eb` == `origin/release/phase2b-integration`; `31` uncommitted local entries: `30` M3 publication files (`29 M`, `1 ??`) across 3 pushes + `1` excluded (`backend/requirements.txt`) |
+| Waiting on user | Manual PR review/merge for `docs/m4-documentation-sync` → `main`, explicit decision on `backend/requirements.txt`, and M1 `S4-6` |
+| Last full run | 2026-12-13 (post-M4): backend `py_compile app/main.py` exit `0` + `pytest` `992 passed, 0 failed, 0 skipped` (3 warnings); post-M3 frontend checks: `tsc --noEmit` exit `0`, `pnpm test` `237 passed` (`13` files), `vite build` exit `0`, desktop & mobile (`375×812`) live browser check pass (`0` console/network errors) |
+| Repository | branch `docs/m4-documentation-sync` created directly from `origin/main` (`d42518830fb384d3b73efe585a8709df305e1f1e`); `backend/requirements.txt` (` M`, SHA-256 `138BB251…E7AF`) remains local-only and excluded |
 
 ## Outstanding failures
 
@@ -29,6 +29,13 @@ None.
 - DQ6: the session-level slot-busy `retry_after_s` is still not part of the session summary; the per-query `retry_after_s`/`attempts` added by DQ3 are recorded inside `query_runs`.
 
 ## Entries
+
+### 2026-12-13 — Milestone M4: Documentation Synchronization (README, RELEASE_READINESS, main.py docstrings)
+- **Git sync & branch setup:** Fetched `origin`, confirmed live `origin/main` at `d42518830fb384d3b73efe585a8709df305e1f1e` (matching `release/phase2b-integration` `627e272` with 0 tree diff), and created clean branch `docs/m4-documentation-sync` directly from `origin/main` while preserving local-only ` M backend/requirements.txt` (`SHA-256 138BB251…E7AF`).
+- **`README.md`:** Updated profile analysis description to 4 active text inputs (CV upload deferred per `D2`), replaced obsolete Phase 2B `"deliberately stops before..."` status with Phases `1–2G` + `S1–S3` + `DQ1–DQ8` + `M2`/`M3` (`992`/`237` local tests vs open release gates `S4-6`, `DQ9`, `S5-2`, `S5-3`–`S5-5`), annotated Cloudflare Workers AI and OpenRouter `:free` as deferred/unwired placeholders, updated `Technology` stack + session persistence, corrected stale `{"detail": ...}` claim to reflect unified `B7` `{"error": ...}` envelope, refreshed the 47-path project tree (removing non-existent `docs/icons/`), and added `2F`/`2G` + `PROJECT_ROADMAP.md`/`PROJECT_STATUS.md` links to `Roadmap`.
+- **`docs/RELEASE_READINESS.md`:** Added top Post-M2/M2.5/M3 Addendum linking `PROJECT_STATUS.md`, clarified `§2.4` internship compensation note as resolved in M3, resolved `§4.2` internal font CDN/empty-folder contradiction cleanly, clarified root `.env.example` / `.env` loading and M3 `195 s` client timeouts in `§4.1`, and preserved `2026-11-29` `§0`, `§5`, and `Appendix A` explicitly as historical baseline records (noting `backend/requirements.txt` remains local-only in Git).
+- **`backend/app/main.py` (doc-only):** Updated module docstring (`lines 1–12`) and Phase 2B section comment (`lines 270–275`) explaining `/api/discover` returns unverified candidates and verification runs separately via `POST /api/verify`; preserved `version="0.1.0-phase1"`, `/health` `"phase": "1-foundation"`, API `note` strings, and all executable code untouched.
+- **Validation:** `git diff -- backend/app/main.py` verified doc-only; stale-phrase scan `0` matches; `47/47` README paths verified on disk (`0` missing); `py_compile app/main.py` exit `0`; `pytest -q -p no:cacheprovider`: `992 passed, 0 failed, 0 skipped` (`3` warnings); all `7` protected S1 hashes verified unchanged.
 
 ### 2026-12-13 — Milestone M3: Backend/Frontend Contract & Behavior Alignment (All 6/6 P1 Issues Completed)
 - **Issue 1 (`ObjectiveType` drift):** Reconciled 10-value (`objectives.py`/`schemas.py`) vs 9-value (`queries.py`/`normalize.py`/`types.ts`) split by establishing canonical 11-value `ObjectiveType` `StrEnum` in `backend/app/schemas.py` (`internship`, `job`, `part_time_job`, `scholarship`, `fellowship`, `degree_program`, `research_position`, `training`, `competition`, `grant`, `other`) with `@field_validator` coercion of unknown/blank inputs to `other`; synced `analysis/objectives.py`, `analysis/profile_analyzer.py`, `discovery/queries.py` (`training`/`competition` templates), `matching/normalize.py` (`COMPATIBLE_TYPES`, keywords, claim/theme inference), and `frontend/src/api/types.ts`; added tests in `test_objectives.py`, `test_queries_objectives.py`, `test_selection_matching_dq5.py`, and `contract.test.ts`.

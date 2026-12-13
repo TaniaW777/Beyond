@@ -56,19 +56,20 @@ Sequential path from Beyond's current uncommitted Phase 2B implementation state 
 - **Complexity:** Medium.
 - **Blocking risks:** Changing `WEIGHTS` or `ClaimCategory` requires careful verification of existing 2D/2E/DQ5 assertions (`CLAUDE.md` rule: never weaken existing tests without documented justification).
 
-### Milestone M4 — Git Recovery, Documentation Sync & PR Publication
-- **Objective:** Safely commit all local work onto a clean branch off `origin/main`, sync documentation (`README.md`, `EXECUTION_PLAN.md`, `EXECUTION_LOG.md`, `PROJECT_STATUS.md`), and open a single PR without risking `main`.
-- **Current status:** `Not started` (plan ready in [GIT_RECOVERY_PLAN.md](./GIT_RECOVERY_PLAN.md)).
+### Milestone M4 — Documentation Synchronization *(Complete — 2026-12-13)*
+- **Objective:** Synchronize remaining stale project documentation (`README.md`, `docs/RELEASE_READINESS.md`, `backend/app/main.py` docstrings/comments) with the implemented and merged M2/M2.5/M3 codebase (`origin/main` `d4251883`), while preserving historical snapshots and decisions. *(Original Git recovery and M3 PR merge to `main` completed ahead of M4 via M2.5 and M3.)*
+- **Current status:** `Complete` (`2026-12-13` on branch `docs/m4-documentation-sync` off `origin/main` `d4251883`).
 - **Tasks:**
-  1. Refresh stale docs (`README.md`, `main.py` docstrings, `RELEASE_READINESS.md` file count & §4.2, `EXECUTION_PLAN.md` §2–§4/DQ summary) so committed docs accurately match code.
-  2. User executes [GIT_RECOVERY_PLAN.md](./GIT_RECOVERY_PLAN.md) manually: `git fetch origin`, backup uncommitted files, switch to `release/phase2b-integration` at `origin/main`, commit Batches 1–6 cleanly, run full verification, push, and open PR.
-- **Dependencies:** M1 (if M1 creates any wording edits), M2, M3; **requires user to execute all Git commands**.
-- **Deliverables:** Clean working tree on `release/phase2b-integration`, PR targeting `main`.
-- **Acceptance criteria:** `git status` clean; `pytest`, `tsc`, `pnpm test`, `pnpm build`, bundle secret scan, and S1 hash checks pass on the pushed branch.
-- **Tests:** Full backend + frontend suites on the final commit stack.
-- **Responsible agent:** Lead (doc sync) + **User** (all Git write operations).
-- **Complexity:** Low–Medium.
-- **Blocking risks:** Dirty working tree switch if `origin/main` diverges before user fetches (mitigated by `git diff --quiet HEAD origin/main` pre-check & backup in `GIT_RECOVERY_PLAN.md`).
+  1. **`[Done]` Synchronize `README.md`:** Documented 4 active profile text fields (CV deferred per `D2`), actual Phases `1–2G` + `S1–S3` + `DQ1–DQ8` + `M2`/`M3` status (`992`/`237` local tests vs pending `S4-6`/`DQ9`/`S5-2`/`S5-3`–`S5-5`), unwired Cloudflare/OpenRouter placeholders, updated tech/session persistence & canonical error-envelope notes, refreshed 47-path repository structure tree (removing non-existent `docs/icons/`), and added `2F`/`2G` + roadmap links.
+  2. **`[Done]` Update `docs/RELEASE_READINESS.md` cleanly:** Added post-M2/M2.5/M3 top addendum, resolved `§4.2` font self-contradiction cleanly, clarified `.env.example` / `.env` loading and M3 `195 s` client timeouts, noted `§2.4` internship compensation fix in M3 and local-only `backend/requirements.txt`, and preserved `2026-11-29` `§0`, `§5`, and `Appendix A` explicitly as historical baseline records.
+  3. **`[Done]` Update `backend/app/main.py` docstrings/comments only:** Refreshed module docstring (`lines 1–12`) and Phase 2B section comment (`lines 270–275`) while leaving runtime `version`, `/health` `"phase"`, API notes, and logic untouched.
+- **Dependencies:** M3 PR merged to `origin/main` (`d4251883`).
+- **Deliverables:** Updated `README.md`, `docs/RELEASE_READINESS.md`, `backend/app/main.py` comments/docstrings, `docs/PROJECT_ROADMAP.md`, and `docs/EXECUTION_LOG.md` pushed on `docs/m4-documentation-sync` (user reviews and merges PR manually).
+- **Acceptance criteria:** Zero stale audit claims remain; all `47` `README` paths verified on disk; `main.py` diff doc-only; `py_compile` & `pytest` (`992 passed`) green; all 7 S1 files intact and `backend/requirements.txt` local-only.
+- **Tests:** `py_compile app/main.py` + `pytest -q -p no:cacheprovider` (`992 passed, 0 failed, 0 skipped`), path verification (`47/47`), stale-phrase scan (`0` matches), `git diff --check`.
+- **Responsible agent:** Lead (doc sync & M4 publication to branch) + **User** (M4 PR review & merge to `main`).
+- **Complexity:** Low.
+- **Blocking risks:** None (PR merge to `main` awaits manual user review).
 
 ### Milestone M5 — Real-Provider Validation (`DQ9`)
 - **Objective:** Validate real Groq inference, `browser_search` JSON extraction, objective parsing (`U1`–`U4`), rate-limit/429 resilience (`H1`–`H2`), and live advisor wording end to end.
