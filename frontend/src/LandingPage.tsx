@@ -1,4 +1,5 @@
-import type { MouseEvent } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { KeyboardEvent, MouseEvent } from "react"
 
 const assetPathPrefix = "/assets"
 const imgStudentsMovingForward = `${assetPathPrefix}/8f016.png`
@@ -54,6 +55,413 @@ function scrollToSection(label: string) {
   if (id) document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
 }
 
+type FilterKey = "interest" | "studyLevel" | "location"
+
+interface FilterConfig {
+  key: FilterKey
+  label: string
+  nodeId: string
+  chevronNodeId: string
+  options: readonly string[]
+}
+
+const FILTER_CONFIGS: readonly FilterConfig[] = [
+  {
+    key: "interest",
+    label: "Interest or field",
+    nodeId: "15:6302",
+    chevronNodeId: "15:6646",
+    options: ["Study support", "Work experience", "Skills and training"],
+  },
+  {
+    key: "studyLevel",
+    label: "Study level",
+    nodeId: "15:6305",
+    chevronNodeId: "15:6649",
+    options: ["Undergraduate", "Postgraduate", "Open to beginners"],
+  },
+  {
+    key: "location",
+    label: "Location",
+    nodeId: "15:6308",
+    chevronNodeId: "15:6652",
+    options: ["Online", "On site", "Hybrid"],
+  },
+]
+
+interface IllustrativeOpportunity {
+  nodeId: string
+  categoryNodeId: string
+  categorySaveNodeId: string
+  categoryIconWrapperNodeId: string
+  iconNodeId: string
+  iconName: string
+  iconSrc: string
+  bookmarkNodeId: string
+  detailsNodeId: string
+  categoryTextNodeId: string
+  category: string
+  headingNodeId: string
+  headingLines: readonly [string, string]
+  descriptionNodeId: string
+  description: string
+  metadataNodeId: string
+  tags: readonly {
+    nodeId: string
+    textNodeId: string
+    text: string
+  }[]
+  audienceNodeId: string
+  usersIconNodeId: string
+  audienceTextNodeId: string
+  audience: string
+  dividerNodeId: string
+  detailLinkNodeId: string
+  detailLinkTextNodeId: string
+  arrowNodeId: string
+  disclaimerNodeId: string
+  interest: string
+  studyLevel: string | null
+  location: string | null
+}
+
+const ILLUSTRATIVE_OPPORTUNITIES: readonly IllustrativeOpportunity[] = [
+  {
+    nodeId: "15:6312",
+    categoryNodeId: "15:6318",
+    categorySaveNodeId: "15:6313",
+    categoryIconWrapperNodeId: "15:6314",
+    iconNodeId: "15:6655",
+    iconName: "graduation-cap",
+    iconSrc: imgGraduationCap1,
+    bookmarkNodeId: "15:6658",
+    detailsNodeId: "15:6317",
+    categoryTextNodeId: "15:6318",
+    category: "Scholarship",
+    headingNodeId: "15:6319",
+    headingLines: ["A little support.", "More room to learn."],
+    descriptionNodeId: "15:6320",
+    description:
+      "An example study-support award for students continuing their undergraduate education.",
+    metadataNodeId: "15:6321",
+    tags: [
+      { nodeId: "15:6322", textNodeId: "15:6323", text: "Study support" },
+      { nodeId: "15:6324", textNodeId: "15:6325", text: "Annual award" },
+    ],
+    audienceNodeId: "15:6326",
+    usersIconNodeId: "15:6661",
+    audienceTextNodeId: "15:6328",
+    audience: "Undergraduate students",
+    dividerNodeId: "15:6329",
+    detailLinkNodeId: "15:6330",
+    detailLinkTextNodeId: "15:6331",
+    arrowNodeId: "15:6664",
+    disclaimerNodeId: "15:6333",
+    interest: "Study support",
+    studyLevel: "Undergraduate",
+    location: null,
+  },
+  {
+    nodeId: "15:6334",
+    categoryNodeId: "15:6340",
+    categorySaveNodeId: "15:6335",
+    categoryIconWrapperNodeId: "15:6336",
+    iconNodeId: "15:6667",
+    iconName: "briefcase-business",
+    iconSrc: imgBriefcaseBusiness1,
+    bookmarkNodeId: "15:6670",
+    detailsNodeId: "15:6339",
+    categoryTextNodeId: "15:6340",
+    category: "Internship",
+    headingNodeId: "15:6341",
+    headingLines: ["Your first look at", "meaningful work."],
+    descriptionNodeId: "15:6342",
+    description:
+      "An example placement exploring research, teamwork and day-to-day problem solving.",
+    metadataNodeId: "15:6343",
+    tags: [
+      { nodeId: "15:6344", textNodeId: "15:6345", text: "Hybrid experience" },
+      { nodeId: "15:6346", textNodeId: "15:6347", text: "8–12 weeks" },
+    ],
+    audienceNodeId: "15:6348",
+    usersIconNodeId: "15:6673",
+    audienceTextNodeId: "15:6350",
+    audience: "Current students",
+    dividerNodeId: "15:6351",
+    detailLinkNodeId: "15:6352",
+    detailLinkTextNodeId: "15:6353",
+    arrowNodeId: "15:6676",
+    disclaimerNodeId: "15:6355",
+    interest: "Work experience",
+    studyLevel: null,
+    location: "Hybrid",
+  },
+  {
+    nodeId: "15:6356",
+    categoryNodeId: "15:6362",
+    categorySaveNodeId: "15:6357",
+    categoryIconWrapperNodeId: "15:6358",
+    iconNodeId: "15:6679",
+    iconName: "book-open",
+    iconSrc: imgBookOpen1,
+    bookmarkNodeId: "15:6682",
+    detailsNodeId: "15:6361",
+    categoryTextNodeId: "15:6362",
+    category: "Training program",
+    headingNodeId: "15:6363",
+    headingLines: ["A new skill.", "A fresh direction."],
+    descriptionNodeId: "15:6364",
+    description:
+      "An example beginner-friendly program in digital skills, built around a practical project.",
+    metadataNodeId: "15:6365",
+    tags: [
+      { nodeId: "15:6366", textNodeId: "15:6367", text: "Online learning" },
+      { nodeId: "15:6368", textNodeId: "15:6369", text: "6 weeks" },
+    ],
+    audienceNodeId: "15:6370",
+    usersIconNodeId: "15:6685",
+    audienceTextNodeId: "15:6372",
+    audience: "Open to beginners",
+    dividerNodeId: "15:6373",
+    detailLinkNodeId: "15:6374",
+    detailLinkTextNodeId: "15:6375",
+    arrowNodeId: "15:6688",
+    disclaimerNodeId: "15:6377",
+    interest: "Skills and training",
+    studyLevel: "Open to beginners",
+    location: "Online",
+  },
+]
+
+interface FilterDropdownProps {
+  config: FilterConfig
+  value: string
+  isOpen: boolean
+  onToggle: () => void
+  onOpen: () => void
+  onClose: () => void
+  onChange: (nextValue: string) => void
+}
+
+function FilterDropdown({
+  config,
+  value,
+  isOpen,
+  onToggle,
+  onOpen,
+  onClose,
+  onChange,
+}: FilterDropdownProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const pendingFocusIndexRef = useRef<number | null>(null)
+
+  const menuOptions = [
+    { value: "", label: config.label },
+    ...config.options.map((option) => ({ value: option, label: option })),
+  ]
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    if (pendingFocusIndexRef.current !== null) {
+      const targetIndex = pendingFocusIndexRef.current
+      pendingFocusIndexRef.current = null
+      optionRefs.current[targetIndex]?.focus()
+    }
+
+    const handleOutside = (event: globalThis.Event) => {
+      const target = event.target as Node | null
+      if (target && containerRef.current?.contains(target)) return
+      onClose()
+    }
+
+    document.addEventListener("mousedown", handleOutside)
+    document.addEventListener("touchstart", handleOutside, { passive: true })
+    document.addEventListener("focusin", handleOutside)
+    return () => {
+      document.removeEventListener("mousedown", handleOutside)
+      document.removeEventListener("touchstart", handleOutside)
+      document.removeEventListener("focusin", handleOutside)
+    }
+  }, [isOpen, onClose])
+
+  const focusOption = (index: number) => {
+    const clamped =
+      ((index % menuOptions.length) + menuOptions.length) % menuOptions.length
+    optionRefs.current[clamped]?.focus()
+  }
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const selectedIndex = Math.max(
+      0,
+      menuOptions.findIndex((item) => item.value === value),
+    )
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      if (!isOpen) {
+        pendingFocusIndexRef.current = selectedIndex
+        onOpen()
+      } else {
+        focusOption(selectedIndex)
+      }
+      return
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault()
+      if (!isOpen) {
+        pendingFocusIndexRef.current =
+          value !== "" ? selectedIndex : menuOptions.length - 1
+        onOpen()
+      } else {
+        focusOption(menuOptions.length - 1)
+      }
+      return
+    }
+
+    if (event.key === "Escape" && isOpen) {
+      event.preventDefault()
+      onClose()
+      return
+    }
+
+    if (event.key === "Tab" && isOpen) {
+      onClose()
+    }
+  }
+
+  const handleOptionKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      focusOption(index + 1)
+      return
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault()
+      focusOption(index - 1)
+      return
+    }
+    if (event.key === "Home") {
+      event.preventDefault()
+      focusOption(0)
+      return
+    }
+    if (event.key === "End") {
+      event.preventDefault()
+      focusOption(menuOptions.length - 1)
+      return
+    }
+    if (event.key === "Escape") {
+      event.preventDefault()
+      onClose()
+      triggerRef.current?.focus()
+      return
+    }
+    if (event.key === "Tab") {
+      onClose()
+    }
+  }
+
+  const handleSelect = (nextValue: string) => {
+    onChange(nextValue)
+    onClose()
+    triggerRef.current?.focus()
+  }
+
+  const listboxId = `beyond-filter-listbox-${config.key}`
+  const alignRightOnMobile = config.key === "studyLevel"
+
+  return (
+    <div
+      ref={containerRef}
+      className={`bg-white border ${
+        isOpen || value ? "border-[#292925]" : "border-[#e4e3dc]"
+      } border-solid h-[52px] overflow-visible relative rounded-[100px] shrink-0 ${
+        isOpen ? "z-30" : ""
+      }`}
+      data-node-id={config.nodeId}
+      data-name="Filter"
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={config.label}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls={listboxId}
+        onClick={onToggle}
+        onKeyDown={handleTriggerKeyDown}
+        className="flex size-full items-center justify-between gap-[24px] px-[18px] bg-transparent font-['Inter:Regular'] text-[13px] text-black outline-none rounded-[100px] cursor-pointer whitespace-nowrap"
+      >
+        <span className="cursor-pointer truncate">{value || config.label}</span>
+        <div
+          className={`relative shrink-0 size-[16px] cursor-pointer transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+          data-node-id={config.chevronNodeId}
+          data-name="chevron-down"
+        >
+          <img
+            alt=""
+            className="absolute block inset-0 max-w-none size-full cursor-pointer"
+            src={imgChevronDown}
+          />
+        </div>
+      </button>
+      {isOpen && (
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-label={config.label}
+          className={`absolute top-[calc(100%+8px)] ${
+            alignRightOnMobile ? "right-0 min-[561px]:left-0 min-[561px]:right-auto" : "left-0"
+          } min-w-full w-max max-w-[calc(100vw-48px)] bg-white border border-[#e4e3dc] border-solid rounded-[16px] p-[6px] shadow-[0px_12px_32px_0px_rgba(34,34,15,0.08)] flex flex-col gap-[2px] z-30`}
+        >
+          {menuOptions.map((option, index) => {
+            const isSelected = option.value === value
+            const isResetOption = option.value === ""
+            return (
+              <li key={option.value || "__all__"} role="presentation">
+                <button
+                  ref={(el) => {
+                    optionRefs.current[index] = el
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => handleSelect(option.value)}
+                  onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                  className={`w-full text-left flex items-center justify-between gap-[14px] px-[12px] py-[9px] rounded-[10px] font-['Inter:Regular'] text-[13px] leading-[normal] cursor-pointer whitespace-nowrap transition-colors ${
+                    isSelected
+                      ? "bg-[#f7f6f1] font-['Inter:Medium'] font-medium text-black"
+                      : isResetOption
+                        ? "text-[#62625a] hover:bg-[#f7f6f1] hover:text-black"
+                        : "text-[#292925] hover:bg-[#f7f6f1] hover:text-black"
+                  }`}
+                >
+                  <span className="cursor-pointer">{option.label}</span>
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="size-[6px] rounded-full bg-[#292925] shrink-0 cursor-pointer"
+                    />
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 interface LandingPageProps {
   onNavigate?: (path: string) => void
 }
@@ -61,6 +469,42 @@ interface LandingPageProps {
 export default function BeyondPossibilitiesStartHere({
   onNavigate,
 }: LandingPageProps) {
+  const [openFilter, setOpenFilter] = useState<FilterKey | null>(null)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [filters, setFilters] = useState<Record<FilterKey, string>>({
+    interest: "",
+    studyLevel: "",
+    location: "",
+  })
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const filteredExamples = ILLUSTRATIVE_OPPORTUNITIES.filter((item) => {
+    if (filters.interest && item.interest !== filters.interest) return false
+    if (filters.studyLevel && item.studyLevel !== filters.studyLevel) return false
+    if (filters.location && item.location !== filters.location) return false
+    if (normalizedQuery) {
+      const searchable = [
+        item.category,
+        ...item.headingLines,
+        item.description,
+        ...item.tags.map((tag) => tag.text),
+        item.audience,
+        item.interest,
+        item.studyLevel ?? "",
+        item.location ?? "",
+      ]
+        .join(" ")
+        .toLowerCase()
+      if (!searchable.includes(normalizedQuery)) return false
+    }
+    return true
+  })
+
+  const clearFilters = () => {
+    setFilters({ interest: "", studyLevel: "", location: "" })
+    setSearchQuery("")
+    setOpenFilter(null)
+  }
   const handlePageClick = (event: MouseEvent<HTMLElement>) => {
     const el = event.target as HTMLElement
 
@@ -720,7 +1164,7 @@ export default function BeyondPossibilitiesStartHere({
         </div>
       </div>
       <div
-        className="bg-[#f7f6f1] content-stretch flex flex-col gap-[32px] items-start overflow-clip px-[80px] py-[88px] relative shrink-0 w-full"
+        className="bg-[#f7f6f1] content-stretch flex flex-col gap-[32px] items-start overflow-visible px-[80px] py-[88px] relative shrink-0 w-full"
         id="opportunities"
         data-node-id="15:6289"
         data-name="Discover opportunities"
@@ -781,7 +1225,7 @@ export default function BeyondPossibilitiesStartHere({
           </div>
         </div>
         <div
-          className="content-stretch flex gap-[12px] items-center overflow-clip relative shrink-0 w-full"
+          className="content-stretch flex gap-[12px] items-center overflow-visible relative shrink-0 w-full z-20"
           data-node-id="15:6298"
           data-name="Discovery filters"
         >
@@ -807,563 +1251,209 @@ export default function BeyondPossibilitiesStartHere({
               data-node-id="15:6301"
               placeholder="What would you like to explore?"
               type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
             />
           </div>
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[24px] h-[52px] items-center overflow-clip px-[18px] relative rounded-[100px] shrink-0"
-            data-node-id="15:6302"
-            data-name="Filter"
-          >
-            <select
-              aria-label="Interest or field"
-              className="appearance-none bg-transparent font-['Inter:Regular'] text-[13px] text-black outline-none"
-              data-node-id="15:6303"
-              defaultValue=""
-            >
-              <option value="" disabled>
-                Interest or field
-              </option>
-              <option>Study support</option>
-              <option>Work experience</option>
-              <option>Skills and training</option>
-            </select>
-            <div
-              className="relative shrink-0 size-[16px]"
-              data-node-id="15:6646"
-              data-name="chevron-down"
-            >
-              <img
-                alt=""
-                className="absolute block inset-0 max-w-none size-full"
-                src={imgChevronDown}
-              />
-            </div>
-          </div>
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[24px] h-[52px] items-center overflow-clip px-[18px] relative rounded-[100px] shrink-0"
-            data-node-id="15:6305"
-            data-name="Filter"
-          >
-            <select
-              aria-label="Study level"
-              className="appearance-none bg-transparent font-['Inter:Regular'] text-[13px] text-black outline-none"
-              data-node-id="15:6306"
-              defaultValue=""
-            >
-              <option value="" disabled>
-                Study level
-              </option>
-              <option>Undergraduate</option>
-              <option>Postgraduate</option>
-              <option>Open to beginners</option>
-            </select>
-            <div
-              className="relative shrink-0 size-[16px]"
-              data-node-id="15:6649"
-              data-name="chevron-down"
-            >
-              <img
-                alt=""
-                className="absolute block inset-0 max-w-none size-full"
-                src={imgChevronDown}
-              />
-            </div>
-          </div>
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[24px] h-[52px] items-center overflow-clip px-[18px] relative rounded-[100px] shrink-0"
-            data-node-id="15:6308"
-            data-name="Filter"
-          >
-            <select
-              aria-label="Location"
-              className="appearance-none bg-transparent font-['Inter:Regular'] text-[13px] text-black outline-none"
-              data-node-id="15:6309"
-              defaultValue=""
-            >
-              <option value="" disabled>
-                Location
-              </option>
-              <option>Online</option>
-              <option>On site</option>
-              <option>Hybrid</option>
-            </select>
-            <div
-              className="relative shrink-0 size-[16px]"
-              data-node-id="15:6652"
-              data-name="chevron-down"
-            >
-              <img
-                alt=""
-                className="absolute block inset-0 max-w-none size-full"
-                src={imgChevronDown}
-              />
-            </div>
-          </div>
+          {FILTER_CONFIGS.map((config) => (
+            <FilterDropdown
+              key={config.key}
+              config={config}
+              value={filters[config.key]}
+              isOpen={openFilter === config.key}
+              onToggle={() =>
+                setOpenFilter((current) =>
+                  current === config.key ? null : config.key,
+                )
+              }
+              onOpen={() => setOpenFilter(config.key)}
+              onClose={() =>
+                setOpenFilter((current) =>
+                  current === config.key ? null : current,
+                )
+              }
+              onChange={(nextValue) =>
+                setFilters((prev) => ({ ...prev, [config.key]: nextValue }))
+              }
+            />
+          ))}
         </div>
         <div
           className="content-stretch flex gap-[20px] items-start overflow-clip relative shrink-0 w-full"
           data-node-id="15:6311"
           data-name="Example results"
         >
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-[1_0_0] flex-col gap-[22px] items-start min-w-px overflow-clip p-[26px] relative rounded-[20px]"
-            data-node-id="15:6312"
-            data-name="Illustrative opportunity"
-          >
+          {filteredExamples.length === 0 ? (
             <div
-              className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6313"
-              data-name="Category and save"
+              className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-col gap-[14px] items-start p-[26px] relative rounded-[20px] w-full"
+              data-name="Empty filter results"
             >
+              <p className="font-['Inter:Medium'] font-medium leading-[1.35] text-[20px] text-black">
+                No illustrative examples match your current filters.
+              </p>
+              <p className="font-['Inter:Regular'] font-normal leading-[1.6] text-[#62625a] text-[14px]">
+                Try another option or clear your filters to view all three
+                examples. Beyond searches live opportunities once you start a
+                guided session.
+              </p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="bg-white border border-[#e4e3dc] hover:border-[#292925] border-solid cursor-pointer font-['Inter:Semi_Bold'] font-semibold h-[44px] px-[20px] rounded-[100px] text-[13px] text-black transition-colors"
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            filteredExamples.map((item) => (
               <div
-                className="bg-[#fff5d9] content-stretch flex items-center justify-center overflow-clip relative rounded-[12px] shrink-0 size-[46px]"
-                data-node-id="15:6314"
-                data-name="Category icon"
+                key={item.nodeId}
+                className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-[1_0_0] min-[901px]:max-w-[calc((100%-40px)/3)] flex-col gap-[22px] items-start min-w-px overflow-clip p-[26px] relative rounded-[20px]"
+                data-node-id={item.nodeId}
+                data-name="Illustrative opportunity"
               >
                 <div
-                  className="relative shrink-0 size-[24px]"
-                  data-node-id="15:6655"
-                  data-name="graduation-cap"
+                  className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full"
+                  data-node-id={item.categorySaveNodeId}
+                  data-name="Category and save"
                 >
-                  <img
-                    alt=""
-                    className="absolute block inset-0 max-w-none size-full"
-                    src={imgGraduationCap1}
-                  />
+                  <div
+                    className="bg-[#fff5d9] content-stretch flex items-center justify-center overflow-clip relative rounded-[12px] shrink-0 size-[46px]"
+                    data-node-id={item.categoryIconWrapperNodeId}
+                    data-name="Category icon"
+                  >
+                    <div
+                      className="relative shrink-0 size-[24px]"
+                      data-node-id={item.iconNodeId}
+                      data-name={item.iconName}
+                    >
+                      <img
+                        alt=""
+                        className="absolute block inset-0 max-w-none size-full"
+                        src={item.iconSrc}
+                      />
+                    </div>
+                  </div>
+                  <div
+                    className="relative shrink-0 size-[20px]"
+                    data-node-id={item.bookmarkNodeId}
+                    data-name="bookmark"
+                  >
+                    <img
+                      alt=""
+                      className="absolute block inset-0 max-w-none size-full"
+                      src={imgBookmark}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div
-                className="relative shrink-0 size-[20px]"
-                data-node-id="15:6658"
-                data-name="bookmark"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgBookmark}
-                />
-              </div>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6317"
-              data-name="Opportunity details"
-            >
-              <p
-                className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6318"
-              >
-                Scholarship
-              </p>
-              <div
-                className="font-['Inter:Medium'] font-medium leading-[0] min-w-full relative shrink-0 text-[26px] text-black w-[min-content]"
-                data-node-id="15:6319"
-              >
-                <p className="leading-[1.25] mb-0">A little support.</p>
-                <p className="leading-[1.25]">More room to learn.</p>
-              </div>
-              <p
-                className="font-['Inter:Regular'] font-normal leading-[1.6] min-w-full relative shrink-0 text-[#62625a] text-[14px] w-[min-content]"
-                data-node-id="15:6320"
-              >
-                An example study-support award for students continuing their
-                undergraduate education.
-              </p>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-start overflow-clip relative shrink-0"
-              data-node-id="15:6321"
-              data-name="Metadata"
-            >
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6322"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6323"
-                >
-                  Study support
-                </p>
-              </div>
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6324"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6325"
-                >
-                  Annual award
-                </p>
-              </div>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-center overflow-clip relative shrink-0"
-              data-node-id="15:6326"
-              data-name="Audience"
-            >
-              <div
-                className="relative shrink-0 size-[16px]"
-                data-node-id="15:6661"
-                data-name="users"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgUsers}
-                />
-              </div>
-              <p
-                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6328"
-              >
-                Undergraduate students
-              </p>
-            </div>
-            <div
-              className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
-              data-node-id="15:6329"
-              data-name="Divider"
-            />
-            <div
-              className="content-stretch flex items-start justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6330"
-              data-name="Example detail link"
-            >
-              <p
-                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
-                data-node-id="15:6331"
-              >
-                Explore this example
-              </p>
-              <div
-                className="relative shrink-0 size-[18px]"
-                data-node-id="15:6664"
-                data-name="arrow-up-right"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgArrowUpRight1}
-                />
-              </div>
-            </div>
-            <p
-              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
-              data-node-id="15:6333"
-            >
-              ILLUSTRATIVE EXAMPLE · NOT A LIVE LISTING
-            </p>
-          </div>
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-[1_0_0] flex-col gap-[22px] items-start min-w-px overflow-clip p-[26px] relative rounded-[20px]"
-            data-node-id="15:6334"
-            data-name="Illustrative opportunity"
-          >
-            <div
-              className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6335"
-              data-name="Category and save"
-            >
-              <div
-                className="bg-[#fff5d9] content-stretch flex items-center justify-center overflow-clip relative rounded-[12px] shrink-0 size-[46px]"
-                data-node-id="15:6336"
-                data-name="Category icon"
-              >
                 <div
-                  className="relative shrink-0 size-[24px]"
-                  data-node-id="15:6667"
-                  data-name="briefcase-business"
+                  className="[word-break:break-word] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
+                  data-node-id={item.detailsNodeId}
+                  data-name="Opportunity details"
                 >
-                  <img
-                    alt=""
-                    className="absolute block inset-0 max-w-none size-full"
-                    src={imgBriefcaseBusiness1}
-                  />
+                  <p
+                    className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
+                    data-node-id={item.categoryTextNodeId}
+                  >
+                    {item.category}
+                  </p>
+                  <div
+                    className="font-['Inter:Medium'] font-medium leading-[0] min-w-full relative shrink-0 text-[26px] text-black w-[min-content]"
+                    data-node-id={item.headingNodeId}
+                  >
+                    <p className="leading-[1.25] mb-0">
+                      {item.headingLines[0]}
+                    </p>
+                    <p className="leading-[1.25]">{item.headingLines[1]}</p>
+                  </div>
+                  <p
+                    className="font-['Inter:Regular'] font-normal leading-[1.6] min-w-full relative shrink-0 text-[#62625a] text-[14px] w-[min-content]"
+                    data-node-id={item.descriptionNodeId}
+                  >
+                    {item.description}
+                  </p>
                 </div>
-              </div>
-              <div
-                className="relative shrink-0 size-[20px]"
-                data-node-id="15:6670"
-                data-name="bookmark"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgBookmark}
-                />
-              </div>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6339"
-              data-name="Opportunity details"
-            >
-              <p
-                className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6340"
-              >
-                Internship
-              </p>
-              <div
-                className="font-['Inter:Medium'] font-medium leading-[0] min-w-full relative shrink-0 text-[26px] text-black w-[min-content]"
-                data-node-id="15:6341"
-              >
-                <p className="leading-[1.25] mb-0">Your first look at</p>
-                <p className="leading-[1.25]">meaningful work.</p>
-              </div>
-              <p
-                className="font-['Inter:Regular'] font-normal leading-[1.6] min-w-full relative shrink-0 text-[#62625a] text-[14px] w-[min-content]"
-                data-node-id="15:6342"
-              >
-                An example placement exploring research, teamwork and day-to-day
-                problem solving.
-              </p>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-start overflow-clip relative shrink-0"
-              data-node-id="15:6343"
-              data-name="Metadata"
-            >
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6344"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6345"
-                >
-                  Hybrid experience
-                </p>
-              </div>
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6346"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6347"
-                >
-                  8–12 weeks
-                </p>
-              </div>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-center overflow-clip relative shrink-0"
-              data-node-id="15:6348"
-              data-name="Audience"
-            >
-              <div
-                className="relative shrink-0 size-[16px]"
-                data-node-id="15:6673"
-                data-name="users"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgUsers}
-                />
-              </div>
-              <p
-                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6350"
-              >
-                Current students
-              </p>
-            </div>
-            <div
-              className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
-              data-node-id="15:6351"
-              data-name="Divider"
-            />
-            <div
-              className="content-stretch flex items-start justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6352"
-              data-name="Example detail link"
-            >
-              <p
-                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
-                data-node-id="15:6353"
-              >
-                Explore this example
-              </p>
-              <div
-                className="relative shrink-0 size-[18px]"
-                data-node-id="15:6676"
-                data-name="arrow-up-right"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgArrowUpRight1}
-                />
-              </div>
-            </div>
-            <p
-              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
-              data-node-id="15:6355"
-            >
-              ILLUSTRATIVE EXAMPLE · NOT A LIVE LISTING
-            </p>
-          </div>
-          <div
-            className="bg-white border border-[#e4e3dc] border-solid content-stretch flex flex-[1_0_0] flex-col gap-[22px] items-start min-w-px overflow-clip p-[26px] relative rounded-[20px]"
-            data-node-id="15:6356"
-            data-name="Illustrative opportunity"
-          >
-            <div
-              className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6357"
-              data-name="Category and save"
-            >
-              <div
-                className="bg-[#fff5d9] content-stretch flex items-center justify-center overflow-clip relative rounded-[12px] shrink-0 size-[46px]"
-                data-node-id="15:6358"
-                data-name="Category icon"
-              >
                 <div
-                  className="relative shrink-0 size-[24px]"
-                  data-node-id="15:6679"
-                  data-name="book-open"
+                  className="content-stretch flex gap-[8px] items-start overflow-clip relative shrink-0"
+                  data-node-id={item.metadataNodeId}
+                  data-name="Metadata"
                 >
-                  <img
-                    alt=""
-                    className="absolute block inset-0 max-w-none size-full"
-                    src={imgBookOpen1}
-                  />
+                  {item.tags.map((tag) => (
+                    <div
+                      key={tag.nodeId}
+                      className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
+                      data-node-id={tag.nodeId}
+                      data-name="Tag"
+                    >
+                      <p
+                        className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
+                        data-node-id={tag.textNodeId}
+                      >
+                        {tag.text}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-              </div>
-              <div
-                className="relative shrink-0 size-[20px]"
-                data-node-id="15:6682"
-                data-name="bookmark"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgBookmark}
-                />
-              </div>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6361"
-              data-name="Opportunity details"
-            >
-              <p
-                className="font-['Inter:Semi_Bold'] font-semibold leading-[normal] relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6362"
-              >
-                Training program
-              </p>
-              <div
-                className="font-['Inter:Medium'] font-medium leading-[0] min-w-full relative shrink-0 text-[26px] text-black w-[min-content]"
-                data-node-id="15:6363"
-              >
-                <p className="leading-[1.25] mb-0">A new skill.</p>
-                <p className="leading-[1.25]">A fresh direction.</p>
-              </div>
-              <p
-                className="font-['Inter:Regular'] font-normal leading-[1.6] min-w-full relative shrink-0 text-[#62625a] text-[14px] w-[min-content]"
-                data-node-id="15:6364"
-              >
-                An example beginner-friendly program in digital skills, built
-                around a practical project.
-              </p>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-start overflow-clip relative shrink-0"
-              data-node-id="15:6365"
-              data-name="Metadata"
-            >
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6366"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6367"
+                <div
+                  className="content-stretch flex gap-[8px] items-center overflow-clip relative shrink-0"
+                  data-node-id={item.audienceNodeId}
+                  data-name="Audience"
                 >
-                  Online learning
+                  <div
+                    className="relative shrink-0 size-[16px]"
+                    data-node-id={item.usersIconNodeId}
+                    data-name="users"
+                  >
+                    <img
+                      alt=""
+                      className="absolute block inset-0 max-w-none size-full"
+                      src={imgUsers}
+                    />
+                  </div>
+                  <p
+                    className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
+                    data-node-id={item.audienceTextNodeId}
+                  >
+                    {item.audience}
+                  </p>
+                </div>
+                <div
+                  className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
+                  data-node-id={item.dividerNodeId}
+                  data-name="Divider"
+                />
+                <div
+                  className="content-stretch flex items-start justify-between overflow-clip relative shrink-0 w-full"
+                  data-node-id={item.detailLinkNodeId}
+                  data-name="Example detail link"
+                >
+                  <p
+                    className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
+                    data-node-id={item.detailLinkTextNodeId}
+                  >
+                    Explore this example
+                  </p>
+                  <div
+                    className="relative shrink-0 size-[18px]"
+                    data-node-id={item.arrowNodeId}
+                    data-name="arrow-up-right"
+                  >
+                    <img
+                      alt=""
+                      className="absolute block inset-0 max-w-none size-full"
+                      src={imgArrowUpRight1}
+                    />
+                  </div>
+                </div>
+                <p
+                  className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
+                  data-node-id={item.disclaimerNodeId}
+                >
+                  ILLUSTRATIVE EXAMPLE · NOT A LIVE LISTING
                 </p>
               </div>
-              <div
-                className="bg-[#f7f6f1] content-stretch flex items-start overflow-clip px-[11px] py-[6px] relative rounded-[100px] shrink-0"
-                data-node-id="15:6368"
-                data-name="Tag"
-              >
-                <p
-                  className="[word-break:break-word] font-['Inter:Medium'] font-medium leading-[normal] not-italic relative shrink-0 text-[#292925] text-[12px] whitespace-nowrap"
-                  data-node-id="15:6369"
-                >
-                  6 weeks
-                </p>
-              </div>
-            </div>
-            <div
-              className="content-stretch flex gap-[8px] items-center overflow-clip relative shrink-0"
-              data-node-id="15:6370"
-              data-name="Audience"
-            >
-              <div
-                className="relative shrink-0 size-[16px]"
-                data-node-id="15:6685"
-                data-name="users"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgUsers}
-                />
-              </div>
-              <p
-                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[12px] whitespace-nowrap"
-                data-node-id="15:6372"
-              >
-                Open to beginners
-              </p>
-            </div>
-            <div
-              className="bg-[#e4e3dc] h-px relative shrink-0 w-full"
-              data-node-id="15:6373"
-              data-name="Divider"
-            />
-            <div
-              className="content-stretch flex items-start justify-between overflow-clip relative shrink-0 w-full"
-              data-node-id="15:6374"
-              data-name="Example detail link"
-            >
-              <p
-                className="[word-break:break-word] font-['Inter:Semi_Bold'] font-semibold leading-[normal] not-italic relative shrink-0 text-[14px] text-black whitespace-nowrap"
-                data-node-id="15:6375"
-              >
-                Explore this example
-              </p>
-              <div
-                className="relative shrink-0 size-[18px]"
-                data-node-id="15:6688"
-                data-name="arrow-up-right"
-              >
-                <img
-                  alt=""
-                  className="absolute block inset-0 max-w-none size-full"
-                  src={imgArrowUpRight1}
-                />
-              </div>
-            </div>
-            <p
-              className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[normal] not-italic relative shrink-0 text-[#62625a] text-[11px] whitespace-nowrap"
-              data-node-id="15:6377"
-            >
-              ILLUSTRATIVE EXAMPLE · NOT A LIVE LISTING
-            </p>
-          </div>
+            ))
+          )}
         </div>
         <div
           className="content-stretch flex items-center justify-between overflow-clip relative shrink-0 w-full"
