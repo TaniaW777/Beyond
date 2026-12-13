@@ -179,7 +179,13 @@ def merge_claim_sets(claim_sets: Iterable[list[Claim]]) -> list[Claim]:
     by_cat: dict[ClaimCategory, list[Claim]] = {}
     for cs in claim_sets:
         for c in cs:
-            by_cat.setdefault(c.category or ClaimCategory(c.field), []).append(c)
+            cat = c.category
+            if cat is None:
+                try:
+                    cat = ClaimCategory(c.field)
+                except ValueError:
+                    continue
+            by_cat.setdefault(cat, []).append(c)
     merged: list[Claim] = []
     for cat, group in by_cat.items():
         official_vals = {_norm_value(cat, c.value or "") for c in group
