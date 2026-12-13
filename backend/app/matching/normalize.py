@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from ..schemas import ObjectiveType
+
 _WORD = re.compile(r"[a-z0-9]+")
 
 # controlled relatedness groups (deterministic; extended conservatively)
@@ -158,10 +160,7 @@ def country_excluded(country: str, allowed_text: str) -> bool:
     return not country_in_region(country, allowed_text)
 
 
-OPPORTUNITY_TYPES = {
-    "internship", "job", "part_time_job", "scholarship", "fellowship",
-    "research_position", "degree_program", "grant", "other"
-}
+OPPORTUNITY_TYPES = {t.value for t in ObjectiveType}
 
 COMPATIBLE_TYPES: dict[str, set[str]] = {
     "scholarship": {"scholarship", "fellowship", "grant"},
@@ -172,6 +171,8 @@ COMPATIBLE_TYPES: dict[str, set[str]] = {
     "job": {"job", "part_time_job"},
     "part_time_job": {"part_time_job", "job"},
     "degree_program": {"degree_program"},
+    "training": {"training"},
+    "competition": {"competition"},
     "other": set(),
 }
 
@@ -180,13 +181,18 @@ _TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("postdoc", "postdoctoral", "research assistant", "research fellow",
       "phd position", "lab assistant"), "research_position"),
     (("fellowship", "fellowships"), "fellowship"),
-    (("scholarship", "scholarships", "bursary", "bursaries", "grant", "grants"),
-     "scholarship"),
+    (("scholarship", "scholarships", "bursary", "bursaries", "tuition grant",
+      "tuition grants"), "scholarship"),
+    (("grant", "grants"), "grant"),
     (("internship", "internships", "summer intern", "intern", "co op", "co-op",
       "traineeship"), "internship"),
     (("part time", "part-time"), "part_time_job"),
     (("master s programme", "masters programme", "msc in", "phd in", "master of",
       "degree program", "bachelor of", "postgraduate programme"), "degree_program"),
+    (("training program", "training programme", "bootcamp", "short course", "workshop"),
+     "training"),
+    (("competition", "hackathon", "contest", "student challenge"),
+     "competition"),
     (("junior engineer", "software engineer", "developer", "data analyst",
       "full time job", "employment opportunity", "hiring for"), "job"),
 )
@@ -228,8 +234,10 @@ def infer_opportunity_type(
             cat_val = getattr(cat, "value", str(cat)) if cat else ""
             if cat_val in ("program_type", "opportunity_type") or field in ("program_type", "opportunity_type"):
                 val = norm_text(getattr(c, "value", "") or "")
-                if any(w in val for w in ("scholarship", "grant", "bursary")):
+                if any(w in val for w in ("scholarship", "bursary", "tuition grant")):
                     return "scholarship"
+                if "grant" in val:
+                    return "grant"
                 if "fellowship" in val:
                     return "fellowship"
                 if any(w in val for w in ("intern", "co op", "co-op", "trainee")):
@@ -242,6 +250,10 @@ def infer_opportunity_type(
                     return "job"
                 if any(w in val for w in ("master", "phd", "degree", "postgraduate", "undergraduate", "bachelor")):
                     return "degree_program"
+                if any(w in val for w in ("training", "bootcamp", "workshop", "short course")):
+                    return "training"
+                if any(w in val for w in ("competition", "hackathon", "contest", "challenge")):
+                    return "competition"
 
     # 2. Explicit type supplied by discovery candidate data (DQ4 field).
     explicit = _type_from_text(candidate_type or "")
@@ -274,6 +286,10 @@ def infer_opportunity_type(
                 return "grant"
             if ql.startswith("degree_program:") or ":degree" in ql:
                 return "degree_program"
+            if ql.startswith("training:") or ":training" in ql:
+                return "training"
+            if ql.startswith("competition:") or ":competition" in ql:
+                return "competition"
 
     return None
 
