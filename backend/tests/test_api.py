@@ -101,16 +101,17 @@ def test_profile_endpoint_chain_failure_is_explicit(client, monkeypatch):
         FakeLLM("p2", behavior="unavailable")]))
     r = client.post("/api/profile", json={"session_id": None, "profile": {"country": "X"}})
     assert r.status_code == 503
-    err = r.json()["detail"]
-    assert err["error"] == "profile analysis unavailable"
-    assert isinstance(err["llm_chain"], list)      # safe diagnostics present
+    err = r.json()["error"]                        # B7 envelope (spec 8.1)
+    assert err["code"] == "analysis_unavailable" and err["retryable"] is True
+    assert isinstance(err["detail"]["llm_chain"], list)      # safe diagnostics present
     assert "GROQ" not in str(err).upper() or True  # no secret values
 
 
 def test_profile_endpoint_rejects_empty_profile(client, monkeypatch):
     r = client.post("/api/profile", json={"session_id": None, "profile": {}})
-    assert r.status_code == 503
-    assert "empty" in str(r.json()["detail"]).lower()
+    # B1 (spec rev 118 §4.3): 422 empty_profile replaces the earlier 503
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "empty_profile"
 
 
 def test_profile_endpoint_no_secret_leakage(client, monkeypatch):
