@@ -1,0 +1,9 @@
+Here are the opportunities I found in this synthetic response.
+```json
+[{"name": "Example Broken JSON Grant", "url": "https://example.org/grants/broken", "organization": "Example Foundation",]
+```
+
+1. **Example Recovered Grant**
+   URL: https://example.org/grants/recovered
+   Host: Example Foundation
+   Deadline: 15 June 2027

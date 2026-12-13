@@ -1,0 +1,24 @@
+Synthetic provider response for DQ4 structured extraction tests.
+```json
+[
+  {
+    "name": "Example Research Fellowship",
+    "organization": "Example University",
+    "url": "https://example.org/fellowships/research",
+    "opportunity_type": "fellowship",
+    "location": "Example Country",
+    "deadline_text": "15 March 2027",
+    "compensation_text": "fully funded",
+    "evidence": "The example page describes a research fellowship for master's applicants.",
+    "objective_ids": ["o1"],
+    "citations": ["【turn0search0】"]
+  },
+  {
+    "name": "Example Department Scholarship",
+    "organization": "Example Institute",
+    "url": "https://example.edu/scholarships/department",
+    "opportunity_type": "scholarship",
+    "objective_ids": ["o1", "o2"]
+  }
+]
+```
