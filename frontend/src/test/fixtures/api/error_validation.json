@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Some of the information sent isn't valid.",
+    "retryable": false,
+    "detail": {
+      "fields": {
+        "session_id": "session-fixture"
+      }
+    }
+  }
+}

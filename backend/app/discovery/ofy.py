@@ -19,10 +19,9 @@ from __future__ import annotations
 import json
 import re
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
+from ..net.safe_http import safe_get
 from ..schemas import OpportunityCandidate
 from .base import DiscoveryProvider, DiscoveryResult, SearchQuotaExhaustedError
 
@@ -53,18 +52,20 @@ _TYPE_KEYWORDS = (
 def http_get(url: str, timeout_s: int = _TIMEOUT_S, retry_on_403: bool = True
              ) -> tuple[int, str]:
     """Live-observed behavior (2026-10-08): OFY burst-rate-limits with 403 and
-    recovers after ~30s — one bounded retry with backoff, then honest failure."""
+    recovers after ~30s — one bounded retry with backoff, then honest failure.
+
+    Phase 2B S1: fetched through safe_get (validated, pinned destination; every
+    redirect re-checked; one total deadline). Text only for an ok response."""
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": _UA})
-        with urllib.request.urlopen(req, timeout=timeout_s) as r:
-            return r.status, r.read(_MAX_BYTES).decode("utf-8", "ignore")
-    except urllib.error.HTTPError as e:
-        if e.code == 403 and retry_on_403:
-            time.sleep(30)
-            return http_get(url, timeout_s, retry_on_403=False)
-        return e.code, ""
+        r = safe_get(url, max_bytes=_MAX_BYTES, timeout_s=timeout_s, user_agent=_UA)
     except Exception:
         return 0, ""
+    if r.status == 403 and retry_on_403:
+        time.sleep(30)
+        return http_get(url, timeout_s, retry_on_403=False)
+    if r.ok:
+        return r.status, r.body.decode("utf-8", "ignore")
+    return (r.status or 0), ""
 
 
 def _strip_tags(fragment: str) -> str:

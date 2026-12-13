@@ -12,6 +12,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .. import limits
 from ..schemas import utcnow
 
 
@@ -95,8 +96,13 @@ class LLMChain:
         last_err = None
         for attempt in range(len(RETRY_DELAYS_S) + 1):
             try:
-                return p.complete(messages, temperature=temperature,
-                                  max_tokens=max_tokens, json_mode=json_mode), None
+                # S2: the llm slot covers exactly one model request (one
+                # attempt); the backoff sleep below runs outside it. A busy
+                # slot raises LLMBusyError, which is not an LLMError: it ends
+                # the operation (no retry, no other provider).
+                with limits.get_slots().hold("llm"):
+                    return p.complete(messages, temperature=temperature,
+                                      max_tokens=max_tokens, json_mode=json_mode), None
             except (RateLimitError, ProviderUnavailableError) as e:
                 last_err = f"{type(e).__name__}"
                 if attempt < len(RETRY_DELAYS_S):

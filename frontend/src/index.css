@@ -1,28 +1,63 @@
 @import "tailwindcss";
 
+/* Self-hosted fonts (public/fonts), from Google Fonts: Inter 4.001 (variable wght axis)
+   and Lora 3.008 Italic, latin + latin-ext subsets. SIL Open Font License 1.1, see
+   public/fonts/Inter-OFL.txt and Lora-OFL.txt. Family names are the ones the screens use. */
 @font-face {
   font-family: "Inter:Medium";
-  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  src: url("/fonts/inter-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 500;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter:Medium";
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: "Inter:Regular";
-  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  src: url("/fonts/inter-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter:Regular";
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: "Inter:Semi Bold";
-  src: url("https://static.figma.com/font/Inter_1") format("woff2");
+  src: url("/fonts/inter-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 600;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter:Semi Bold";
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: "Lora:Italic";
-  src: url("https://static.figma.com/font/Lora-Italic_wght__2") format("woff2");
+  src: url("/fonts/lora-latin.woff2") format("woff2");
   font-style: italic;
   font-weight: 400;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lora:Italic";
+  src: url("/fonts/lora-latin-ext.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @layer base {
@@ -35,9 +70,41 @@
     color: #0b0b0b;
     font-family: "Inter:Regular", Arial, sans-serif;
   }
+  /* Every clickable element shows the hand, its text and icons included (cursor
+     is inherited). Screens make div/p elements clickable with role + data-nav
+     (App.tsx click delegation); scripts/check-cursor.mjs checks all routes. */
   button,
-  a {
+  a,
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [data-nav],
+  summary,
+  label[for],
+  select {
     cursor: pointer;
+  }
+  /* disabled controls never show the hand */
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  /* real text fields keep the text cursor, even inside a clickable label */
+  textarea,
+  input:not([type]),
+  input[type="text"],
+  input[type="email"],
+  input[type="search"],
+  input[type="url"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="password"] {
+    cursor: text;
+  }
+  textarea:disabled,
+  input:disabled {
+    cursor: not-allowed;
   }
   button,
   select,

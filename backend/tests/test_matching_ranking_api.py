@@ -137,19 +137,19 @@ def test_api_match_missing_session(client):
 def test_api_match_missing_analysis(client, monkeypatch):
     sid = _seed(client, monkeypatch, [opp_full_funded()], with_analysis=False)
     r = client.post("/api/match", json={"session_id": sid})
-    assert r.status_code == 400 and "profile" in r.json()["detail"]
+    assert r.status_code == 400 and "profile" in r.json()["error"]["message"]
 
 
 def test_api_match_missing_verified(client, monkeypatch):
     sid = _seed(client, monkeypatch, [], analysis=profile())
     r = client.post("/api/match", json={"session_id": sid})
-    assert r.status_code == 400 and "verify" in r.json()["detail"]
+    assert r.status_code == 400 and "verify" in r.json()["error"]["message"]
 
 
 def test_api_match_invalid_opportunity_id(client, monkeypatch):
     sid = _seed(client, monkeypatch, [opp_full_funded()])
     r = client.post("/api/match", json={"session_id": sid, "opportunity_ids": ["zzz"]})
-    assert r.status_code == 400 and "zzz" in r.json()["detail"]
+    assert r.status_code == 400 and "zzz" in r.json()["error"]["message"]
 
 
 def test_api_match_selected_opportunities(client, monkeypatch):

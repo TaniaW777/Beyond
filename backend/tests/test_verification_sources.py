@@ -86,17 +86,32 @@ class FakeResponse:
         return False
 
 
-def _patch_urlopen(monkeypatch, response_or_error):
-    import urllib.request as ur
-    def fake_open(req, timeout=None):
+def _patch_transport(monkeypatch, response_or_error):
+    """Phase 2B S1: SafeHttpFetcher no longer uses urllib; replace its default
+    transport (safe_get) with a fake that follows safe_get's contract: an
+    HTTPError becomes a non-ok SafeResponse with no body; a raised exception
+    propagates (the fetcher reports it); bodies are capped at max_bytes."""
+    import urllib.error
+    from backend.app.net.safe_http import SafeResponse
+    from backend.app.verification import fetcher as fetcher_module
+
+    def fake_transport(url, *, max_bytes, timeout_s):
+        if isinstance(response_or_error, urllib.error.HTTPError):
+            return SafeResponse(status=response_or_error.code, final_url=url,
+                                error=f"HTTP {response_or_error.code}",
+                                error_kind="permanent")
         if isinstance(response_or_error, Exception):
             raise response_or_error
-        return response_or_error
-    monkeypatch.setattr(ur, "urlopen", fake_open)
+        r = response_or_error
+        body = r.read()
+        return SafeResponse(status=r.status, final_url=r.geturl(),
+                            content_type=r.headers["Content-Type"].split(";")[0].strip(),
+                            body=body[:max_bytes], truncated=len(body) > max_bytes)
+    monkeypatch.setattr(fetcher_module, "_default_transport", fake_transport)
 
 
 def test_fetch_success_records_final_url_and_text(monkeypatch):
-    _patch_urlopen(monkeypatch, FakeResponse())
+    _patch_transport(monkeypatch, FakeResponse())
     r = SafeHttpFetcher().fetch("https://start.example.org/a")
     assert r.ok and r.status == 200
     assert r.final_url == "https://final.example.org/x"      # redirect recorded
@@ -106,14 +121,14 @@ def test_fetch_success_records_final_url_and_text(monkeypatch):
 
 def test_fetch_404_is_structured_error(monkeypatch):
     import urllib.error
-    _patch_urlopen(monkeypatch, urllib.error.HTTPError(
+    _patch_transport(monkeypatch, urllib.error.HTTPError(
         "url", 404, "Not Found", {}, io.BytesIO(b"")))
     r = SafeHttpFetcher().fetch("https://x.example.org/missing")
     assert r.status == 404 and not r.ok and r.error == "HTTP 404"
 
 
 def test_fetch_timeout_is_safe(monkeypatch):
-    _patch_urlopen(monkeypatch, TimeoutError("timed out"))
+    _patch_transport(monkeypatch, TimeoutError("timed out"))
     r = SafeHttpFetcher().fetch("https://slow.example.org/")
     assert not r.ok and "TimeoutError" in r.error
 
@@ -129,13 +144,13 @@ def test_fetch_malformed_url_is_safe():
 
 
 def test_fetch_non_html_records_content_type_without_text(monkeypatch):
-    _patch_urlopen(monkeypatch, FakeResponse(body=b"%PDF-1.7", content_type="application/pdf"))
+    _patch_transport(monkeypatch, FakeResponse(body=b"%PDF-1.7", content_type="application/pdf"))
     r = SafeHttpFetcher().fetch("https://x.example.org/doc.pdf")
     assert r.ok and r.content_type == "application/pdf" and r.text == ""
 
 
 def test_fetch_oversized_response_is_truncated(monkeypatch):
-    _patch_urlopen(monkeypatch, FakeResponse(body=b"<html>" + b"x" * 2_000_000 + b"</html>"))
+    _patch_transport(monkeypatch, FakeResponse(body=b"<html>" + b"x" * 2_000_000 + b"</html>"))
     f = SafeHttpFetcher(max_bytes=100_000)
     r = f.fetch("https://big.example.org/")
     assert r.ok and r.truncated and len(r.text) <= 40_001

@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "session_not_found",
+    "message": "Your previous session is no longer available. It may have expired after an hour without activity, or the service restarted.",
+    "retryable": false,
+    "detail": {}
+  }
+}

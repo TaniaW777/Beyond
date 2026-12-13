@@ -156,3 +156,145 @@ def country_excluded(country: str, allowed_text: str) -> bool:
     if "only" not in allowed and "citizens of" not in allowed:
         return False                       # not an explicit exclusion list
     return not country_in_region(country, allowed_text)
+
+
+OPPORTUNITY_TYPES = {
+    "internship", "job", "part_time_job", "scholarship", "fellowship",
+    "research_position", "degree_program", "grant", "other"
+}
+
+COMPATIBLE_TYPES: dict[str, set[str]] = {
+    "scholarship": {"scholarship", "fellowship", "grant"},
+    "fellowship": {"fellowship", "scholarship", "grant"},
+    "grant": {"grant", "scholarship", "fellowship"},
+    "internship": {"internship", "research_position"},
+    "research_position": {"research_position", "internship"},
+    "job": {"job", "part_time_job"},
+    "part_time_job": {"part_time_job", "job"},
+    "degree_program": {"degree_program"},
+    "other": set(),
+}
+
+
+_TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("postdoc", "postdoctoral", "research assistant", "research fellow",
+      "phd position", "lab assistant"), "research_position"),
+    (("fellowship", "fellowships"), "fellowship"),
+    (("scholarship", "scholarships", "bursary", "bursaries", "grant", "grants"),
+     "scholarship"),
+    (("internship", "internships", "summer intern", "intern", "co op", "co-op",
+      "traineeship"), "internship"),
+    (("part time", "part-time"), "part_time_job"),
+    (("master s programme", "masters programme", "msc in", "phd in", "master of",
+      "degree program", "bachelor of", "postgraduate programme"), "degree_program"),
+    (("junior engineer", "software engineer", "developer", "data analyst",
+      "full time job", "employment opportunity", "hiring for"), "job"),
+)
+
+
+def _type_from_text(value: str) -> str | None:
+    """Validated, theme-free type inference from explicit type text."""
+    text = norm_text(value)
+    if not text:
+        return None
+    if text in OPPORTUNITY_TYPES:
+        return text
+    for words, typ in _TYPE_KEYWORDS:
+        if any(w in text for w in words):
+            return typ
+    if re.search(r"\bjobs?\b|\bcareers?\b|\bemployment\b", text):
+        return "job"
+    return None
+
+
+def infer_opportunity_type(
+    name: str = "",
+    raw_details: str = "",
+    found_in_queries: list[str] | None = None,
+    claims: list | None = None,
+    candidate_type: str | None = None,
+) -> str | None:
+    """Infer opportunity type using DQ5 evidence precedence.
+
+    1. Explicit verified type claim. 2. Explicit discovery candidate type.
+    3. The candidate's own name/raw text. 4. Query themes, as hints only.
+    A query theme must never override stronger explicit/candidate evidence.
+    """
+    # 1. Verified claims (strongest evidence)
+    if claims:
+        for c in claims:
+            cat = getattr(c, "category", None)
+            field = getattr(c, "field", "")
+            cat_val = getattr(cat, "value", str(cat)) if cat else ""
+            if cat_val in ("program_type", "opportunity_type") or field in ("program_type", "opportunity_type"):
+                val = norm_text(getattr(c, "value", "") or "")
+                if any(w in val for w in ("scholarship", "grant", "bursary")):
+                    return "scholarship"
+                if "fellowship" in val:
+                    return "fellowship"
+                if any(w in val for w in ("intern", "co op", "co-op", "trainee")):
+                    return "internship"
+                if "research" in val and any(w in val for w in ("fellow", "assistant", "postdoc", "position")):
+                    return "research_position"
+                if "part-time" in val or "part time" in val:
+                    return "part_time_job"
+                if any(w in val for w in ("job", "employment", "engineer", "developer", "full-time", "full time")):
+                    return "job"
+                if any(w in val for w in ("master", "phd", "degree", "postgraduate", "undergraduate", "bachelor")):
+                    return "degree_program"
+
+    # 2. Explicit type supplied by discovery candidate data (DQ4 field).
+    explicit = _type_from_text(candidate_type or "")
+    if explicit:
+        return explicit
+
+    # 3. The candidate's own name/raw text — stronger than query context.
+    full_text = norm_text(f"{name} {raw_details}")
+    candidate_text_type = _type_from_text(full_text)
+    if candidate_text_type:
+        return candidate_text_type
+
+    # 4. Query themes are contextual hints only when stronger evidence is absent.
+    if found_in_queries:
+        for q in found_in_queries:
+            ql = q.lower()
+            if ql.startswith("internship:") or ":internship" in ql:
+                return "internship"
+            if ql.startswith("scholarship:") or ":scholarship" in ql:
+                return "scholarship"
+            if ql.startswith("fellowship:") or ":fellowship" in ql:
+                return "fellowship"
+            if ql.startswith("research_position:") or ":research" in ql:
+                return "research_position"
+            if ql.startswith("part_time_job:") or ":part_time" in ql:
+                return "part_time_job"
+            if ql.startswith("job:") or ":job" in ql:
+                return "job"
+            if ql.startswith("grant:") or ":grant" in ql:
+                return "grant"
+            if ql.startswith("degree_program:") or ":degree" in ql:
+                return "degree_program"
+
+    return None
+
+
+def is_type_compatible(cand_type: str | None, target_type: str) -> bool:
+    """Return True if cand_type is compatible with target_type."""
+    if not cand_type or cand_type == "other" or target_type == "other":
+        return True
+    if cand_type == target_type:
+        return True
+    return cand_type in COMPATIBLE_TYPES.get(target_type, set())
+
+
+def is_wrong_type(cand_type: str | None, active_objectives: list) -> bool:
+    """Return True if cand_type is established and strictly contradicts all active objectives."""
+    if not active_objectives or cand_type is None:
+        return False
+    if any(getattr(o, "type", "") == "other" for o in active_objectives):
+        return False
+    for o in active_objectives:
+        otype = getattr(o, "type", "")
+        if is_type_compatible(cand_type, otype):
+            return False
+    return True

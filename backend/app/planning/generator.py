@@ -8,15 +8,37 @@ Epistemic rules:
 - advice is never presented as an official requirement (PrepItem distinguishes);
 - unknowns become verification actions, never deficiency claims;
 - stale deadlines produce cycle-monitoring actions, never future dates;
-- the 2D ranking is authoritative — 2F adds action priorities, not scores.
+- the 2D ranking is authoritative — 2F adds action priorities, not scores;
+- DQ5: only strong targets produce application-preparation actions. Weak and
+  moderate entries stay visible in the report but are not application advice.
 """
 from __future__ import annotations
 
+from ..matching.scoring import is_strong_target
 from ..schemas import (ActionPriority, GapAction, NetworkingAction,
                        OpportunityReport, PlanAction, PlanOverview,
                        PortfolioAction, PrepItem, ProfileAnalysis,
                        SkillAction, StrategicActionPlan, SuccessMetric,
                        OpportunityNextSteps, VerificationReminder, utcnow)
+
+
+def _is_strong_entry(e) -> bool:
+    """DQ5: a report entry that satisfies the shared strong-target policy.
+
+    ReportEntry.strengths comes from the SUPPORTED requirement rows, so it is
+    the entry-level equivalent of `has_supported`. Wrong-type matches were
+    already excluded from report entries by 2E, never reintroduced here.
+    """
+    return is_strong_target(
+        compatibility_score=e.compatibility_score,
+        confidence_score=e.confidence_score,
+        has_supported=bool(e.strengths),
+        eligibility=e.eligibility_status,
+    )
+
+
+def _strong_entries(entries) -> list:
+    return [e for e in entries if _is_strong_entry(e)]
 
 _DIMENSION_LABEL = {
     "degree_level": "degree level", "field": "field of study",
@@ -38,6 +60,7 @@ class ActionPlanGenerator:
     def generate(self, profile: ProfileAnalysis, report: OpportunityReport
                  ) -> StrategicActionPlan:
         entries = report.entries
+        strong_entries = _strong_entries(entries)
         immediate: list[PlanAction] = []
         gaps: list[GapAction] = []
         reminders: list[VerificationReminder] = []
@@ -45,40 +68,44 @@ class ActionPlanGenerator:
         three_six: list[PlanAction] = []
 
         # --- from each report entry: evidence-state-driven actions -----------
+        # Weak/moderate entries stay in the report for visibility and still get
+        # verification/remediation actions, but only strong targets get
+        # deadline-driven application (or future-cycle preparation) steps (DQ5).
         for e in entries:
             cid = e.candidate_id or ""
             label = e.name
-            if e.deadline.status == "stale":
-                immediate.append(PlanAction(
-                    action=f"Monitor the official page of '{label}' for the next "
-                           f"application cycle announcement",
-                    rationale=f"the verified deadline ({e.deadline.value}) belongs "
-                              "to a past cycle; no future date was inferred",
-                    priority=ActionPriority.HIGH if e.compatibility_score >= 60
-                    else ActionPriority.MEDIUM,
-                    related_opportunity_ids=[cid], related_dimension="deadline",
-                    expected_outcome="known current cycle date", effort="low"))
-                reminders.append(VerificationReminder(
-                    issue=f"'{label}' deadline is stale (past cycle)",
-                    action="watch the official program page for the next cycle "
-                           "before treating it as an application target",
-                    related_opportunity_ids=[cid]))
-            elif e.deadline.status == "current":
-                immediate.append(PlanAction(
-                    action=f"Begin application preparation for '{label}' — verified "
-                           f"deadline {e.deadline.value}",
-                    rationale="the verified deadline is ahead; this is an "
-                              "actionable opportunity",
-                    priority=ActionPriority.CRITICAL, related_opportunity_ids=[cid],
-                    related_dimension="deadline",
-                    expected_outcome="application submitted before the deadline",
-                    effort="high"))
-            elif e.deadline.status == "conflicting":
-                reminders.append(VerificationReminder(
-                    issue=f"'{label}' has conflicting deadline information",
-                    action="resolve the deadline conflict on the official source "
-                           "before planning around any date",
-                    related_opportunity_ids=[cid]))
+            if _is_strong_entry(e):
+                if e.deadline.status == "stale":
+                    immediate.append(PlanAction(
+                        action=f"Monitor the official page of '{label}' for the next "
+                               f"application cycle announcement",
+                        rationale=f"the verified deadline ({e.deadline.value}) belongs "
+                                  "to a past cycle; no future date was inferred",
+                        priority=ActionPriority.HIGH if e.compatibility_score >= 60
+                        else ActionPriority.MEDIUM,
+                        related_opportunity_ids=[cid], related_dimension="deadline",
+                        expected_outcome="known current cycle date", effort="low"))
+                    reminders.append(VerificationReminder(
+                        issue=f"'{label}' deadline is stale (past cycle)",
+                        action="watch the official program page for the next cycle "
+                               "before treating it as an application target",
+                        related_opportunity_ids=[cid]))
+                elif e.deadline.status == "current":
+                    immediate.append(PlanAction(
+                        action=f"Begin application preparation for '{label}' — verified "
+                               f"deadline {e.deadline.value}",
+                        rationale="the verified deadline is ahead; this is an "
+                                  "actionable opportunity",
+                        priority=ActionPriority.CRITICAL, related_opportunity_ids=[cid],
+                        related_dimension="deadline",
+                        expected_outcome="application submitted before the deadline",
+                        effort="high"))
+                elif e.deadline.status == "conflicting":
+                    reminders.append(VerificationReminder(
+                        issue=f"'{label}' has conflicting deadline information",
+                        action="resolve the deadline conflict on the official source "
+                               "before planning around any date",
+                        related_opportunity_ids=[cid]))
             # unknowns -> verification actions (never deficiencies)
             for u in e.unknowns[:4]:
                 dim = u.split(":")[0].strip()
@@ -204,8 +231,9 @@ class ActionPlanGenerator:
                      reason="supports technical dimensions of your matches",
                      official_requirement=False),
         ]
-        # mark verified requirements only where the report says so
-        for e in entries:
+        # mark verified requirements only where the report says so, and only
+        # for strong targets (no application prep for weak/moderate entries)
+        for e in strong_entries:
             for strat in e.strategy.verify:
                 if "language" in strat.lower():
                     prep.append(PrepItem(
@@ -218,19 +246,19 @@ class ActionPlanGenerator:
         # --- skills / portfolio / networking / positioning ---------------------
         skills = self._skills(profile)
         portfolio = self._portfolio(profile)
-        networking = self._networking(entries)
-        positioning = self._positioning(profile, entries)
+        networking = self._networking(strong_entries)
+        positioning = self._positioning(profile, strong_entries)
 
         overview = PlanOverview(
             direction=profile.career_direction.target_direction
             or profile.narrative_summary[:200] or "target direction not established",
             primary_objective=(f"Prepare competitive applications for the "
-                               f"{len(entries)} ranked opportunit"
-                               f"{'y' if len(entries) == 1 else 'ies'} in this session"),
+                               f"{len(strong_entries)} strong opportunit"
+                               f"{'y' if len(strong_entries) == 1 else 'ies'} in this session"),
             preparation_priorities=[f"{g.area} ({g.severity})"
                                     for g in profile.profile_gaps[:3]] or
                                    ["reusable application materials"],
-            n_priority_opportunities=len(entries))
+            n_priority_opportunities=len(strong_entries))
 
         plan = StrategicActionPlan(
             overview=overview,
@@ -243,8 +271,8 @@ class ActionPlanGenerator:
             portfolio=portfolio,
             networking=networking,
             positioning=positioning,
-            success_metrics=self._metrics(entries, thirty_day, three_six),
-            opportunity_next_steps=[self._next_steps(e) for e in entries],
+            success_metrics=self._metrics(strong_entries, thirty_day, three_six),
+            opportunity_next_steps=[self._next_steps(e) for e in strong_entries],
             verification_reminders=reminders[:8],
             generated_at=utcnow())
         return plan

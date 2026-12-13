@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "stale_generation",
+    "message": "Your inputs changed while this was running. Reload your results and try again.",
+    "retryable": false,
+    "detail": {
+      "current_generation": 2
+    }
+  }
+}

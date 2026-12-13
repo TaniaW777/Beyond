@@ -329,6 +329,60 @@ External AI/search providers may process requests required to provide the servic
 
 ---
 
+## Rate limits and running the backend
+
+The backend protects the shared Groq quota with rate limits and concurrency limits. They are always on: no environment variable or setting turns them off.
+
+| Action | Per session | Per IP address |
+|---|---|---|
+| Every request except `GET /health` | — | 600 per hour |
+| Creating a session (`POST /api/session`, or `POST /api/profile` without a session) | — | 10 per hour, both paths counted together |
+| `POST /api/profile` | 6 per hour | 20 per hour |
+| `POST /api/discover` | 2 per hour | 4 per hour |
+| `POST /api/verify` | — | 60 per hour |
+| `POST /api/match`, `/api/report`, `/api/action-plan` | 30 per hour each | — |
+| `POST /api/advisor/chat` | 30 per hour | 60 per hour |
+
+- Every limit is an exact rolling one-hour window. Rejected requests aren't counted.
+- At most 500 sessions can be active at once.
+- At most 1 live search, 3 model requests and 2 verifications run at the same time.
+- Live searches also stop when the shared rolling 24-hour search budget (`DISCOVERY_TOKEN_BUDGET`) is nearly used up. This is a best-effort guard: it resets when the backend restarts and counts only search tokens. Groq's own quota remains the real limit.
+
+When a limit applies, the response carries a `Retry-After` header in seconds:
+
+| Response | Meaning |
+|---|---|
+| `429` `rate_limited` | A limit above was reached. |
+| `429` `busy` | No model or verification slot was free in time. |
+| `503` `server_at_capacity` | The session cap was reached (`detail.resource: "sessions"`), or too many clients are being tracked (`"rate_limit_tracking"`). |
+| `200` with status `search_busy` | Discovery couldn't get the search slot. Curated leads are still returned, labeled as curated. |
+
+These newer errors use the shape `{"error": {"code", "message", "retryable", "detail"}}`. Older errors still use `{"detail": ...}` until they are converted, so clients must accept both.
+
+`GET /health` is outside every limit. `GET /api/status` reports the configured limits under `rate_limits`.
+
+### Run exactly one worker
+
+All counters, slots, the search budget and the sessions live in the memory of a single process. Start the backend with one worker, from the repository root:
+
+```bash
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 1
+```
+
+With several workers, every limit and the budget would be multiplied by the number of workers, and sessions would be split between them. The app can't detect this reliably, so don't change `--workers`.
+
+A restart resets every counter and the budget, and clears all sessions.
+
+### Behind a reverse proxy: `TRUSTED_PROXY_HOPS`
+
+By default (`TRUSTED_PROXY_HOPS=0`), the client address is the TCP peer address. Behind a proxy, every user then shares the proxy's address and its per-IP limits.
+
+Set `TRUSTED_PROXY_HOPS` to the number of trusted proxies in front of the backend. The client address is then read from the `X-Forwarded-For` entry that many places from the right. The value must be a whole number of 0 or more.
+
+**Risk:** if you set it above 0 without that many real, trusted proxies in front of the backend, any client can fake its address and escape the per-IP limits. The per-session limits and the search budget still apply.
+
+---
+
 ## Cross-platform goal
 
 Beyond is a browser-based product.

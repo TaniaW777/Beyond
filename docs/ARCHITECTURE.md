@@ -33,11 +33,13 @@ FastAPI app (main.py)
    chain exhausted → `QuotaExhaustedError` → the honest "capacity exhausted" UX.
    Cloudflare/OpenRouter are intentionally NOT wired (not quality-tested; no keys).
 
-2. **No invented search fallback.** Only Groq browser search is wired. On quota
-   exhaustion the system enters an explicit degraded state (user links only,
-   `degraded: true` + reason). Every candidate carries `source`
-   (live_search | user_provided | registry_booster) so cached data can never be
-   presented as fresh.
+2. **Bounded live search with an honest curated fallback.** Groq browser search is
+   the only live search provider. On genuine unavailability/quota/budget exhaustion
+   the run enters an explicit degraded/fallback state (`fallback_used`,
+   `fallback_provider`, a status note and a report limitation). The Opportunities
+   for Youth fallback supplies `curated_source` leads, never presented as live
+   results. Candidate `source` values are `live_search | user_provided |
+   curated_source`; `registry_booster` is reserved but has no producer (Q10).
 
 3. **Discovery budget guard.** The provider tracks estimated tokens spent and
    refuses before over-spending (Groq's 200K/day is a rolling window — measured).
@@ -104,13 +106,15 @@ ProfileAnalysis (2A)
   → cross-query dedup       (discovery/dedupe.py — normalized URL else name+org;
                              multi-query provenance kept in found_in_queries)
   → UNVERIFIED candidates   (OpportunityCandidate, session-only)
-  → [Phase 2C — NOT IMPLEMENTED: verification]
+  → 2C verification (see Phase 2C addendum)
 ```
 
-All candidates remain UNVERIFIED: funding/deadline/eligibility text from search is
-raw context only. Explicit DiscoveryStatus on every run: success / partial /
-degraded / budget_exhausted / provider_unavailable / no_candidates. Degraded mode
-returns user-provided links only, labeled. Live-validated 2026-10-07: real run
+Candidates are UNVERIFIED at discovery time: funding/deadline/eligibility text
+from search is raw context until 2C verification. Explicit DiscoveryStatus on
+every run: success / partial / degraded / budget_exhausted / provider_unavailable /
+no_candidates / search_busy / fallback_success / primary_failed_fallback_failed.
+On genuine provider unavailability a curated `curated_source` fallback is used
+and labelled; it is never presented as live search. Live-validated 2026-10-07: real run
 returned partial status after a provider-side rolling-quota 429 mid-run, keeping
 the first query's candidate with full provenance.
 
@@ -127,7 +131,7 @@ UNVERIFIED OpportunityCandidate (2B)
 ```
 
 Boundaries: DISCOVERY (2B) finds candidates; VERIFICATION (2C) establishes what
-evidence supports; MATCHING (2D, not implemented) compares requirements to the
+evidence supports; MATCHING (2D) compares requirements to the
 user. Key rules: VERIFIED only from official-classified sources with explicit
 verbatim snippets; recurring deadline language never becomes a date; past
 deadlines are STALE (previous cycle) with no next-cycle inference; funding scope
@@ -174,7 +178,7 @@ ProfileAnalysis (2A) + VerifiedOpportunity (2C)
 
 ```
 Profile → 2A Profile Analysis → 2B Discovery → 2C Verification
-        → 2D Matching + Ranking → 2E Opportunity Report → [2F/2G: NOT implemented]
+        → 2D Matching + Ranking → 2E Opportunity Report → 2F/2G implemented
 ```
 
 Pure reporting/synthesis: consumes the session's ProfileAnalysis (2A),
@@ -195,7 +199,7 @@ selection, session-only storage). Live-validated 2026-10-08.
 ```
 Profile → 2A Analysis → 2B Discovery → 2C Verification → 2D Matching/Ranking
         → 2E Opportunity Report → 2F Strategic Action Plan
-        → [2G Advisor Chat / fallback hardening / backend audit / frontend: NOT implemented]
+        → 2F/2G advisor and frontend implemented
 ```
 
 Deterministic planning layer (planning/generator.py, no LLM) over the 2A analysis
@@ -217,7 +221,7 @@ phase-named 400s, id selection preserving 2D order, session-only). Live-validate
 
 ```
 Profile → 2A → 2B → 2C → 2D → 2E → 2F → 2G Advisor Chat
-→ [fallback hardening / backend audit / frontend: NOT implemented]
+→ fallback hardening / backend audit / frontend implemented
 ```
 
 **2G is a strategic advisor, not a live web researcher.** It consumes the

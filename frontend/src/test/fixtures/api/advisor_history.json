@@ -1,0 +1,12 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Which opportunity first?"
+    },
+    {
+      "role": "assistant",
+      "content": "No current application recommendation can be made from the available evidence. The listed opportunities include lower-fit, expired, or unavailable options, so verify the relevant official requirements before treating any of them as an application target."
+    }
+  ]
+}

@@ -1,0 +1,657 @@
+"""Batch 3 (DQ5) Unit Tests: Type-Aware Selection, Objective Alignment & Honest Fit Scoring.
+
+Covers all 12 required scenarios:
+1. Internship objective excludes scholarship-only candidates.
+2. Scholarship objective excludes unrelated jobs.
+3. Correct opportunity type with matching field receives appropriate alignment.
+4. Correct type but incompatible academic level is not ranked highly.
+5. Multiple objectives preserve individual alignment.
+6. Candidate satisfying multiple compatible objectives without duplicate reporting.
+7. Wrong-type candidates never reach actionable recommendations.
+8. Zero-fit candidates never receive rank 1.
+9. Missing compatibility evidence does not produce a high-priority label.
+10. Opportunities below minimum fit threshold excluded from actionable reporting.
+11. No qualifying opportunities produces an honest empty/limited recommendation state.
+12. Existing behavior unrelated to DQ5 remains unchanged.
+"""
+from datetime import date
+import pytest
+
+from backend.app.discovery.selection import (
+    Selection,
+    relevance_hits,
+    select_for_verification,
+)
+from backend.app.matching.matcher import RequirementMatcher
+from backend.app.matching.normalize import (
+    COMPATIBLE_TYPES,
+    infer_opportunity_type,
+    is_type_compatible,
+    is_wrong_type,
+)
+from backend.app.matching.ranking import rank
+from backend.app.matching.scoring import (
+    MatchingService,
+    eligibility_of,
+    is_strong_target,
+    score_dimensions,
+)
+from backend.app.reporting.generator import (
+    MINIMUM_FIT_COMPATIBILITY,
+    ReportGenerator,
+)
+from backend.app.schemas import (
+    ActionabilityStatus,
+    Claim,
+    ClaimCategory,
+    ClaimStatus,
+    EligibilityStatus,
+    EvidenceItem,
+    FundingFit,
+    Objective,
+    OpportunityCandidate,
+    OpportunityMatch,
+    ProfileAnalysis,
+    RequirementMatch,
+    RequirementStatus,
+    SearchIntent,
+    SearchSignals,
+    SourceClassification,
+    VerifiedOpportunity,
+)
+
+SVC = MatchingService()
+GEN = ReportGenerator()
+MATCHER = RequirementMatcher()
+TODAY = date(2026, 11, 24)
+
+
+def make_claim(cat, value, status=ClaimStatus.VERIFIED, quote="verified quote"):
+    return Claim(
+        field=cat.value if hasattr(cat, "value") else str(cat),
+        value=value,
+        status=status,
+        quote=quote,
+        category=cat,
+        evidence_ids=["ev-test"],
+        source_url="https://test.example.org",
+    )
+
+
+def make_vopp(claims, name="Test Opportunity", cid="c1", raw=""):
+    return VerifiedOpportunity(
+        candidate=OpportunityCandidate(
+            candidate_id=cid,
+            name=name,
+            url="https://test.example.org/opp",
+            source="live_search",
+            raw_details=raw,
+        ),
+        source_classification=SourceClassification.OFFICIAL_PROGRAM,
+        claims=claims,
+        candidate_id=cid,
+        overall_status="verified",
+    )
+
+
+def make_profile(objectives=None, **sig_kwargs):
+    signals = {
+        "current_field": "Computer Science",
+        "target_field": "Machine Learning",
+        "target_degree": "Master's",
+        "funding_requirement": "Fully funded",
+        "expected_graduation": "July 2027",
+    }
+    signals.update(sig_kwargs)
+    if objectives is not None:
+        signals["objectives"] = objectives
+    return ProfileAnalysis(
+        goals=["Advance career in tech"],
+        user_evidence=[
+            EvidenceItem(kind="graduation_date", value="July 2027"),
+            EvidenceItem(kind="experience", value="1 year software internship"),
+            EvidenceItem(kind="language", value="English fluent"),
+        ],
+        search_signals=SearchSignals(**signals),
+        constraints=[],
+        profile_gaps=[],
+    )
+
+
+# --- Scenario 1: Internship objective excludes scholarship-only candidates ---
+def test_scenario_1_internship_objective_excludes_scholarship():
+    obj = Objective(id="o1", type="internship", horizon="now")
+    intent = SearchIntent(objectives=[obj])
+
+    candidates = [
+        OpportunityCandidate(
+            candidate_id="c1",
+            name="Chevening Scholarship",
+            url="https://example.org/chevening",
+            raw_details="Fully funded master's scholarship in the UK",
+        ),
+        OpportunityCandidate(
+            candidate_id="c2",
+            name="Google Software Engineering Internship",
+            url="https://example.org/google-intern",
+            raw_details="Summer 2027 software engineering internship",
+        ),
+    ]
+
+    # Pre-verification selection excludes scholarship
+    selection = select_for_verification(candidates, intent, ["broad"])
+    assert "c1" not in selection.selected_ids
+    assert "c2" in selection.selected_ids
+    assert selection.excluded_wrong_type == 1
+
+    # Matching marks scholarship as CONTRADICTED on objective_alignment
+    p = make_profile(objectives=[obj])
+    v_scholarship = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship")],
+        name="Chevening Scholarship",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v_scholarship)
+    align_row = next(r for r in m.requirement_matches if r.category == "objective_alignment")
+    assert align_row.status == RequirementStatus.CONTRADICTED
+    assert m.compatibility_score == 0
+    assert m.eligibility_status == EligibilityStatus.INELIGIBLE
+
+    # Report excludes wrong-type candidate
+    report = GEN.generate(p, [m], [v_scholarship])
+    assert report.overview.n_opportunities == 0
+    assert report.entries == []
+
+
+# --- Scenario 2: Scholarship objective excludes unrelated jobs ---
+def test_scenario_2_scholarship_objective_excludes_unrelated_jobs():
+    obj = Objective(id="o1", type="scholarship", horizon="now")
+    intent = SearchIntent(objectives=[obj])
+
+    candidates = [
+        OpportunityCandidate(
+            candidate_id="c1",
+            name="Full-Time Software Engineer at Fintech Corp",
+            url="https://example.org/job",
+            raw_details="Junior engineer job opening",
+        ),
+        OpportunityCandidate(
+            candidate_id="c2",
+            name="Gates Cambridge Scholarship",
+            url="https://example.org/gates",
+            raw_details="Full-cost postgraduate scholarship",
+        ),
+    ]
+
+    selection = select_for_verification(candidates, intent, ["broad"])
+    assert "c1" not in selection.selected_ids
+    assert "c2" in selection.selected_ids
+    assert selection.excluded_wrong_type == 1
+
+    p = make_profile(objectives=[obj])
+    v_job = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "full-time job")],
+        name="Full-Time Software Engineer",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v_job)
+    align_row = next(r for r in m.requirement_matches if r.category == "objective_alignment")
+    assert align_row.status == RequirementStatus.CONTRADICTED
+    assert m.compatibility_score == 0
+
+    report = GEN.generate(p, [m], [v_job])
+    assert report.entries == []
+
+
+# --- Scenario 3: Correct opportunity type with matching field receives appropriate alignment ---
+def test_scenario_3_correct_type_and_field_alignment():
+    obj = Objective(id="o1", type="internship", field="Machine Learning", horizon="now")
+    p = make_profile(objectives=[obj], target_field="Machine Learning")
+
+    v_intern = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "summer research internship"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="AI / ML Research Internship",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v_intern)
+    align_row = next(r for r in m.requirement_matches if r.category == "objective_alignment")
+    assert align_row.status == RequirementStatus.SUPPORTED
+    assert "o1" in align_row.evidence_ids
+    assert m.compatibility_score >= 70
+
+
+# --- Scenario 4: Correct type but incompatible academic level is not ranked highly ---
+def test_scenario_4_incompatible_academic_level_penalized():
+    obj = Objective(id="o1", type="scholarship", level="bachelor", horizon="now")
+    p = make_profile(objectives=[obj], target_degree="Bachelor's")
+
+    # Incompatible level: PhD fellowship
+    v_phd = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "fellowship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "PhD programme"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="PhD Fellowship",
+        cid="c1",
+    )
+    # Compatible level: Bachelor's scholarship
+    v_bsc = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Bachelor's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Undergraduate STEM Scholarship",
+        cid="c2",
+    )
+
+    m_phd = SVC.match_one(p, v_phd)
+    m_bsc = SVC.match_one(p, v_bsc)
+
+    # PhD fellowship has contradicted degree level
+    deg_row_phd = next(r for r in m_phd.requirement_matches if r.category == "degree_level")
+    assert deg_row_phd.status == RequirementStatus.CONTRADICTED
+
+    # Ranking: Bachelor's scholarship ranks strictly ahead of incompatible PhD fellowship
+    ranked = rank([m_phd, m_bsc], p)
+    assert ranked[0].candidate_id == "c2"
+    assert ranked[1].candidate_id == "c1"
+
+
+# --- Scenario 5: Multiple objectives preserve individual alignment ---
+def test_scenario_5_multiple_objectives_preserve_individual_alignment():
+    o1 = Objective(id="o1", type="internship", horizon="now")
+    o2 = Objective(id="o2", type="scholarship", horizon="now")
+    p = make_profile(objectives=[o1, o2])
+
+    v_intern = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "internship"),
+         make_claim(ClaimCategory.FIELD, "Computer Science")],
+        name="Software Internship",
+        cid="c1",
+    )
+    v_schol = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+         make_claim(ClaimCategory.FIELD, "Computer Science")],
+        name="Merit Scholarship",
+        cid="c2",
+    )
+
+    m1 = SVC.match_one(p, v_intern)
+    m2 = SVC.match_one(p, v_schol)
+
+    row1 = next(r for r in m1.requirement_matches if r.category == "objective_alignment")
+    row2 = next(r for r in m2.requirement_matches if r.category == "objective_alignment")
+
+    assert row1.status == RequirementStatus.SUPPORTED
+    assert "o1" in row1.evidence_ids
+    assert "o1" in m1.objective_ids
+
+    assert row2.status == RequirementStatus.SUPPORTED
+    assert "o2" in row2.evidence_ids
+    assert "o2" in m2.objective_ids
+
+
+# --- Scenario 6: Candidate satisfying multiple compatible objectives without duplicate reporting ---
+def test_scenario_6_no_duplicate_reporting_for_multi_compatible_candidate():
+    o1 = Objective(id="o1", type="internship", horizon="now")
+    o2 = Objective(id="o2", type="research_position", horizon="now")
+    p = make_profile(objectives=[o1, o2])
+
+    # Research internship satisfies both internship and research_position
+    v_dual = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "research internship"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Deep Learning Research Internship",
+        cid="c1",
+    )
+
+    m = SVC.match_one(p, v_dual)
+    report = GEN.generate(p, [m], [v_dual])
+
+    # Exactly one report entry produced
+    assert len(report.entries) == 1
+    assert report.entries[0].candidate_id == "c1"
+    assert report.overview.n_opportunities == 1
+
+
+# --- Scenario 7: Wrong-type candidates never reach actionable recommendations ---
+def test_scenario_7_wrong_type_candidates_never_reach_actionable_recommendations():
+    obj = Objective(id="o1", type="internship", horizon="now")
+    p = make_profile(objectives=[obj])
+
+    v_wrong = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship")],
+        name="Study Abroad Scholarship",
+        cid="c1",
+    )
+    v_right = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "internship"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Tech Summer Internship",
+        cid="c2",
+    )
+
+    m_wrong = SVC.match_one(p, v_wrong)
+    m_right = SVC.match_one(p, v_right)
+
+    report = GEN.generate(p, [m_wrong, m_right], [v_wrong, v_right])
+
+    # Only c2 reaches report entries
+    candidate_ids = [e.candidate_id for e in report.entries]
+    assert "c1" not in candidate_ids
+    assert "c2" in candidate_ids
+    assert len(report.entries) == 1
+
+
+# --- Scenario 8: Zero-fit candidates never receive rank 1 ---
+def test_scenario_8_zero_fit_candidates_never_receive_rank_1():
+    p = make_profile()
+
+    # Zero-fit candidate (contradicted field)
+    v_zero = make_vopp(
+        [make_claim(ClaimCategory.FIELD, "Ancient History")],
+        name="Zero Fit Opp",
+        cid="c1",
+    )
+    # Good fit candidate
+    v_good = make_vopp(
+        [
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Good Fit Opp",
+        cid="c2",
+    )
+
+    m_zero = SVC.match_one(p, v_zero)
+    m_good = SVC.match_one(p, v_good)
+
+    assert m_zero.compatibility_score == 0
+    assert m_good.compatibility_score > 0
+
+    # In ranking, zero-fit is ranked after the candidate with fit
+    ranked = rank([m_zero, m_good], p)
+    assert ranked[0].candidate_id == "c2"
+    assert ranked[1].candidate_id == "c1"
+
+    # In actionable reporting with ONLY zero-fit candidates, zero-fit NEVER receives rank 1
+    report = GEN.generate(p, [m_zero], [v_zero], filter_below_threshold=True)
+    assert report.overview.n_opportunities == 0
+    assert len(report.entries) == 0
+
+
+# --- Scenario 9: Missing compatibility evidence does not produce a high-priority label ---
+def test_scenario_9_missing_evidence_does_not_produce_high_priority_label():
+    p = make_profile()
+
+    # Opp with only 1 claim (deadline), so degree, field, funding are all UNKNOWN
+    # High compatibility on known dimensions (100%), but confidence is only 5%
+    v_sparse = make_vopp(
+        [make_claim(ClaimCategory.DEADLINE, "15 March 2027")],
+        name="Sparse Evidence Opp",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v_sparse)
+    assert m.confidence_score < 40
+
+    report = GEN.generate(p, [m], [v_sparse])
+    assert len(report.entries) == 1
+    entry = report.entries[0]
+    # Priority label must NOT be high-priority
+    assert "high-priority" not in entry.priority_label.lower()
+    assert "weak match" in entry.priority_label.lower() or "not a recommended" in entry.priority_label.lower()
+
+
+# --- Scenario 10: Opportunities below minimum threshold excluded from actionable reporting ---
+def test_scenario_10_opportunities_below_threshold_excluded():
+    p = make_profile()
+
+    v_low = make_vopp(
+        [
+            make_claim(ClaimCategory.FIELD, "Philosophy"),  # contradicted field
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Low Fit Opp",
+        cid="c1",
+    )
+    v_high = make_vopp(
+        [
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "fully funded"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="High Fit Opp",
+        cid="c2",
+    )
+
+    m_low = SVC.match_one(p, v_low)
+    m_high = SVC.match_one(p, v_high)
+
+    assert m_low.compatibility_score < MINIMUM_FIT_COMPATIBILITY
+    assert m_high.compatibility_score >= MINIMUM_FIT_COMPATIBILITY
+
+    # When actionable filtering is applied, low-fit opp is excluded
+    report = GEN.generate(p, [m_low, m_high], [v_low, v_high], filter_below_threshold=True)
+    cids = [e.candidate_id for e in report.entries]
+    assert "c1" not in cids
+    assert "c2" in cids
+    assert len(report.entries) == 1
+
+
+# --- Scenario 11: No qualifying opportunities produces an honest empty recommendation state ---
+def test_scenario_11_no_qualifying_opportunities_produces_honest_empty_state():
+    p = make_profile()
+
+    v_zero = make_vopp(
+        [make_claim(ClaimCategory.FIELD, "Law")],
+        name="Incompatible Opp",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v_zero)
+
+    report = GEN.generate(p, [m], [v_zero], filter_below_threshold=True)
+    assert report.overview.n_opportunities == 0
+    assert len(report.entries) == 0
+    assert any("minimum compatibility threshold" in lim.lower() for lim in report.overview.limitations)
+
+
+# --- Scenario 12: Existing behavior unrelated to DQ5 remains unchanged ---
+def test_scenario_12_legacy_unrelated_behavior_unchanged():
+    # Profile without objectives
+    p = ProfileAnalysis(
+        search_signals=SearchSignals(
+            current_field="Computer Science",
+            target_field="Data Science",
+            target_degree="Master's",
+            funding_requirement="Fully funded",
+        )
+    )
+    v = make_vopp(
+        [
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Data Science"),
+            make_claim(ClaimCategory.FUNDING, "fully funded"),
+            make_claim(ClaimCategory.DEADLINE, "15 March 2027"),
+        ],
+        name="Legacy Data Science Opp",
+        cid="c1",
+    )
+    m = SVC.match_one(p, v)
+
+    # Objective alignment evaluates honestly to NOT_APPLICABLE
+    align_row = next(r for r in m.requirement_matches if r.category == "objective_alignment")
+    assert align_row.status == RequirementStatus.NOT_APPLICABLE
+
+    # Overall compatibility remains high (~100)
+    assert m.compatibility_score >= 90
+    assert m.eligibility_status in (EligibilityStatus.ELIGIBLE, EligibilityStatus.POTENTIALLY_ELIGIBLE)
+
+    report = GEN.generate(p, [m], [v])
+    assert report.overview.n_opportunities == 1
+    assert report.entries[0].rank == 1
+    assert "high-priority" in report.entries[0].priority_label
+
+
+# --- Targeted DQ5 remediation: opportunity-type evidence precedence ----------
+
+def test_explicit_candidate_type_overrides_internship_query_themes():
+    obj = Objective(id="o1", type="internship", field="ML", horizon="now")
+    intent = SearchIntent(objectives=[obj])
+    candidate = OpportunityCandidate(
+        candidate_id="c1", name="Example Scholarship Only",
+        url="https://example.org/scholarship",
+        raw_details="Fully funded master's scholarship",
+        found_in_queries=["internship:direct", "internship:opportunities"],
+        opportunity_type="scholarship",
+    )
+
+    selection = select_for_verification([candidate], intent, ["internship:direct"])
+
+    assert selection.selected_ids == []
+    assert selection.excluded_wrong_type == 1
+    assert selection.excluded_wrong_type_ids == ("c1",)
+    assert candidate.excluded_reason == "wrong_type"
+
+
+def test_explicit_internship_type_retains_type_despite_scholarship_query():
+    obj = Objective(id="o1", type="scholarship", field="ML", horizon="now")
+    intent = SearchIntent(objectives=[obj])
+    candidate = OpportunityCandidate(
+        candidate_id="c2", name="Example ML Internship",
+        url="https://example.org/internship",
+        raw_details="A paid summer internship in applied machine learning",
+        found_in_queries=["scholarship:funded"],
+        opportunity_type="internship",
+    )
+
+    selection = select_for_verification([candidate], intent, ["scholarship:funded"])
+
+    assert selection.selected_ids == []
+    assert selection.excluded_wrong_type == 1
+    assert candidate.excluded_reason == "wrong_type"
+
+
+def test_verified_record_type_takes_precedence_over_conflicting_query_themes():
+    obj = Objective(id="o1", type="internship", field="ML", horizon="now")
+    p = make_profile(objectives=[obj])
+    verified = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship")],
+        name="Scholarship Found By Internship Query",
+        cid="c1",
+    )
+    verified.candidate.found_in_queries = ["internship:direct"]
+    verified.candidate.opportunity_type = "internship"
+
+    m = SVC.match_one(p, verified)
+    align = next(r for r in m.requirement_matches
+                 if r.category == "objective_alignment")
+
+    assert align.status == RequirementStatus.CONTRADICTED
+    assert m.compatibility_score == 0
+    assert m.eligibility_status == EligibilityStatus.INELIGIBLE
+    report = GEN.generate(p, [m], [verified])
+    assert report.entries == []
+
+
+def test_query_themes_still_infer_type_when_explicit_evidence_is_absent():
+    assert infer_opportunity_type(
+        name="Example Opportunity",
+        raw_details="No explicit type words here",
+        found_in_queries=["scholarship:funded"],
+    ) == "scholarship"
+    assert infer_opportunity_type(
+        name="Example Route",
+        raw_details="No explicit type words here",
+        found_in_queries=[],
+    ) is None
+
+
+def test_ambiguous_candidate_without_type_does_not_become_strong_target():
+    obj = Objective(id="o1", type="internship", field="ML", horizon="now")
+    p = make_profile(objectives=[obj])
+    verified = make_vopp([], name="Example Route", cid="c1")
+    verified.candidate.found_in_queries = []
+
+    m = SVC.match_one(p, verified)
+    align = next(r for r in m.requirement_matches
+                 if r.category == "objective_alignment")
+    report = GEN.generate(p, [m], [verified])
+
+    assert align.status == RequirementStatus.UNKNOWN
+    assert is_strong_target(
+        compatibility_score=m.compatibility_score,
+        confidence_score=m.confidence_score,
+        has_supported=any(r.status == RequirementStatus.SUPPORTED
+                          for r in m.requirement_matches),
+        eligibility=m.eligibility_status.value,
+    ) is False
+    assert report.overview.n_opportunities == 1
+    assert report.entries[0].priority_label == "weak match — not a recommended target"
+
+
+def test_wrong_type_candidate_does_not_reappear_in_plan_or_advisor():
+    from backend.app.advisor.context import build_advisor_context
+    from backend.app.planning.generator import ActionPlanGenerator
+
+    obj = Objective(id="o1", type="internship", field="ML", horizon="now")
+    p = make_profile(objectives=[obj])
+    wrong = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship")],
+        name="Wrong Type Scholarship", cid="c9",
+    )
+    right = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "internship"),
+         make_claim(ClaimCategory.FIELD, "Machine Learning"),
+         make_claim(ClaimCategory.DEADLINE, "15 March 2027")],
+        name="Tech Summer Internship", cid="c2",
+    )
+    matches = [SVC.match_one(p, wrong), SVC.match_one(p, right)]
+    report = GEN.generate(p, matches, [wrong, right])
+    plan = ActionPlanGenerator().generate(p, report)
+
+    assert "c9" not in [e.candidate_id for e in report.entries]
+    assert "c9" not in [s.candidate_id for s in plan.opportunity_next_steps]
+    valid = {e.candidate_id for e in report.entries}
+    ctx = build_advisor_context(
+        p, [v for v in [wrong, right] if v.candidate_id in valid],
+        [m for m in matches if m.candidate_id in valid], report, plan)
+    assert "Wrong Type Scholarship" not in ctx and "c9" not in ctx
+
+
+def test_s4_reproduction_explicit_scholarship_is_excluded():
+    candidate = OpportunityCandidate(
+        candidate_id="c1", name="Example Scholarship Only",
+        url="https://example.org/scholarship",
+        raw_details="Fully funded master's scholarship",
+        found_in_queries=[
+            "internship:direct", "internship:opportunities",
+            "internship:programs", "internship:roles"],
+    )
+    obj = Objective(id="o1", type="internship", field="ML", horizon="now")
+    intent = SearchIntent(objectives=[obj])
+
+    assert candidate.opportunity_type is None
+    selection = select_for_verification([candidate], intent, [
+        "internship:direct", "internship:opportunities",
+        "internship:programs", "internship:roles"])
+    assert selection.selected_ids == []
+    assert selection.excluded_wrong_type == 1
+    assert selection.excluded_wrong_type_ids == ("c1",)
+    assert candidate.excluded_reason == "wrong_type"
+

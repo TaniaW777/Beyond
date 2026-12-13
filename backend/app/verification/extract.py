@@ -12,6 +12,9 @@ import re
 
 from pydantic import BaseModel, ValidationError
 
+from dataclasses import dataclass, field
+
+from ..limits import LLMBusyError
 from ..llm.base import LLMChain, QuotaExhaustedError
 from ..schemas import ClaimCategory, utcnow
 
@@ -64,6 +67,16 @@ def _strip_fences(text: str) -> str:
     return re.sub(r"^```(json)?\s*|\s*```$", "", text.strip(), flags=re.M)
 
 
+@dataclass
+class ExtractionOutcome:
+    """B6 (spec 7.4): the result of one extraction, and whether its failure is
+    temporary (provider quota or a busy llm slot), so it mustn't be stored as a
+    final verification outcome."""
+    drafts: list = field(default_factory=list)
+    warning: str | None = None
+    transient: bool = False
+
+
 class EvidenceExtractor:
     """Uses the existing LLM chain; malformed output -> one repair attempt ->
     safe failure (empty result with note, never fabricated evidence)."""
@@ -75,9 +88,26 @@ class EvidenceExtractor:
     def extract(self, page_text: str, source_url: str,
                 source_official: bool) -> tuple[list[EvidenceDraft], str | None]:
         """Returns (drafts, warning). Empty drafts with a warning is a valid,
-        honest outcome."""
+        honest outcome. LLMBusyError propagates (S2)."""
+        outcome = self._extract(page_text, source_url, source_official, busy_is_transient=False)
+        return outcome.drafts, outcome.warning
+
+    def extract_detailed(self, page_text: str, source_url: str,
+                         source_official: bool) -> "ExtractionOutcome":
+        """B6 (spec 7.4): like extract(), but says whether a failure is
+        temporary. Provider quota (QuotaExhaustedError) and a busy llm slot
+        (LLMBusyError) are transient: the caller must not store the result as
+        a final outcome. Subclasses that override only extract() are honoured
+        (their outcome is never transient)."""
+        if type(self).extract is not EvidenceExtractor.extract:
+            drafts, warning = self.extract(page_text, source_url, source_official)
+            return ExtractionOutcome(drafts, warning, transient=False)
+        return self._extract(page_text, source_url, source_official, busy_is_transient=True)
+
+    def _extract(self, page_text: str, source_url: str, source_official: bool, *,
+                 busy_is_transient: bool) -> "ExtractionOutcome":
         if not page_text or not page_text.strip():
-            return [], "no extractable page text"
+            return ExtractionOutcome([], "no extractable page text")
         messages = [
             {"role": "system", "content": _SYSTEM},
             {"role": "user", "content": "PAGE TEXT:\n" + page_text[:_MAX_PAGE_CHARS_FOR_PROMPT]}]
@@ -89,10 +119,20 @@ class EvidenceExtractor:
                                            max_tokens=3000, json_mode=True,
                                            exclude=excluded or None)
             except QuotaExhaustedError as e:
-                return [], f"LLM capacity exhausted: {e}"
+                if excluded:
+                    # every remaining provider was excluded after malformed
+                    # output: a bad-output failure, not temporary capacity
+                    return ExtractionOutcome(
+                        [], f"extraction failed after repair: {last_error}")
+                return ExtractionOutcome([], f"LLM capacity exhausted: {e}", transient=True)
+            except LLMBusyError:
+                if not busy_is_transient:
+                    raise                          # S2: extract() lets it propagate
+                return ExtractionOutcome([], "LLM busy: no model slot was free in time",
+                                         transient=True)
             try:
                 drafts = self._parse(resp.content, source_url, source_official)
-                return drafts, None
+                return ExtractionOutcome(drafts, None)
             except _ParseFailure as e:
                 last_error = str(e)
                 excluded.add(resp.provider)
@@ -100,7 +140,7 @@ class EvidenceExtractor:
                 messages.append({"role": "user", "content":
                                  f"Previous output invalid ({last_error}). Return ONLY "
                                  "corrected valid JSON."})
-        return [], f"extraction failed after repair: {last_error}"
+        return ExtractionOutcome([], f"extraction failed after repair: {last_error}")
 
     def _parse(self, content: str, source_url: str,
                source_official: bool) -> list[EvidenceDraft]:

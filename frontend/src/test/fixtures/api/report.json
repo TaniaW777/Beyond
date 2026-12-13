@@ -1,0 +1,274 @@
+{
+  "overview": {
+    "title": "Beyond — Strategic Opportunity Report",
+    "n_opportunities": 3,
+    "profile_summary": "",
+    "generation_status": "complete",
+    "ordering_basis": "Phase 2D fit-based ranking (eligibility, actionability, compatibility, funding, career alignment, confidence)",
+    "scores_disclaimer": "Fit scores are evidence-based estimates, not guarantees of eligibility or admission.",
+    "limitations": [
+      "Fit scores are evidence-based estimates based on information available at generation time; they are not guarantees of eligibility or funding.",
+      "Unknown fields were not inferred: verify eligibility scope, deadlines, and funding coverage on official pages before applying."
+    ],
+    "discovery_metadata_available": true,
+    "discovery_status": "success",
+    "discovery_complete": true,
+    "fallback_used": false,
+    "failed_query_indices": [],
+    "failed_query_categories": [],
+    "unresolved_objective_ids": [],
+    "excluded_wrong_type": 0
+  },
+  "entries": [
+    {
+      "rank": 1,
+      "candidate_id": "c3",
+      "name": "Fake Opp 2",
+      "organization": null,
+      "source_url": "https://org2.example.org/program",
+      "priority_label": "medium-priority (moderate fit)",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "eligibility_status": "potentially_eligible",
+      "actionability_status": "actionable",
+      "rationale": "Fits because your funding coverage aligns with the opportunity (verified evidence indicates full funding (coverage wording explicit)); your application timing aligns with the opportunity (verified deadline 2027-03-06 is ahead — actionable); your goal aligns with the opportunity (this is a scholarship, which matches your scholarship goal). Confidence is limited — several important requirements remain unverified.",
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "gaps": [],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "funding": {
+        "fit": "fully_funded_indicated",
+        "statement": "Verified evidence indicates full funding: \"fully funded\"",
+        "verified_quote": null,
+        "status": "unverified"
+      },
+      "deadline": {
+        "value": "6 March 2027",
+        "status": "current",
+        "note": "Verified deadline is ahead; opportunity is actionable now."
+      },
+      "strategy": {
+        "emphasize": [
+          "your funding coverage strength: funding required",
+          "your goal strength: scholarship goal"
+        ],
+        "prepare": [
+          "standard application materials (CV, transcripts, statement) as with any application — the opportunity's exact document list is not verified here"
+        ],
+        "verify": [
+          "degree level is unverified for this opportunity — profile targets a degree but the opportunity's level is not verified",
+          "field of study is unverified for this opportunity — opportunity field not established by verification",
+          "eligibility scope is unverified for this opportunity — opportunity states no verified eligibility rule",
+          "graduation timing is unverified for this opportunity — expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "academic background is unverified for this opportunity — no academic background evidence in profile"
+        ]
+      },
+      "evidence_ids": [
+        "ev0",
+        "ev1",
+        "ev2",
+        "o1"
+      ],
+      "epistemic_notes": [
+        "unresolved (looked for, not found): eligibility",
+        "unresolved (looked for, not found): application_url",
+        "unresolved (looked for, not found): program_identity"
+      ],
+      "objective_ids": [
+        "o1"
+      ],
+      "origin": "live_search",
+      "query_themes": [
+        "degree:assistantships",
+        "degree:funded",
+        "scholarship:funded",
+        "scholarship:merit"
+      ],
+      "query_indices": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "rank": 2,
+      "candidate_id": "c2",
+      "name": "Fake Opp 1",
+      "organization": null,
+      "source_url": "https://org1.example.org/program",
+      "priority_label": "medium-priority (moderate fit)",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "eligibility_status": "potentially_eligible",
+      "actionability_status": "actionable",
+      "rationale": "Fits because your funding coverage aligns with the opportunity (verified evidence indicates full funding (coverage wording explicit)); your application timing aligns with the opportunity (verified deadline 2027-03-06 is ahead — actionable); your goal aligns with the opportunity (this is a scholarship, which matches your scholarship goal). Confidence is limited — several important requirements remain unverified.",
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "gaps": [],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "funding": {
+        "fit": "fully_funded_indicated",
+        "statement": "Verified evidence indicates full funding: \"fully funded\"",
+        "verified_quote": null,
+        "status": "unverified"
+      },
+      "deadline": {
+        "value": "6 March 2027",
+        "status": "current",
+        "note": "Verified deadline is ahead; opportunity is actionable now."
+      },
+      "strategy": {
+        "emphasize": [
+          "your funding coverage strength: funding required",
+          "your goal strength: scholarship goal"
+        ],
+        "prepare": [
+          "standard application materials (CV, transcripts, statement) as with any application — the opportunity's exact document list is not verified here"
+        ],
+        "verify": [
+          "degree level is unverified for this opportunity — profile targets a degree but the opportunity's level is not verified",
+          "field of study is unverified for this opportunity — opportunity field not established by verification",
+          "eligibility scope is unverified for this opportunity — opportunity states no verified eligibility rule",
+          "graduation timing is unverified for this opportunity — expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "academic background is unverified for this opportunity — no academic background evidence in profile"
+        ]
+      },
+      "evidence_ids": [
+        "ev0",
+        "ev1",
+        "ev2",
+        "o1"
+      ],
+      "epistemic_notes": [
+        "unresolved (looked for, not found): eligibility",
+        "unresolved (looked for, not found): application_url",
+        "unresolved (looked for, not found): program_identity"
+      ],
+      "objective_ids": [
+        "o1"
+      ],
+      "origin": "live_search",
+      "query_themes": [
+        "degree:assistantships",
+        "degree:funded",
+        "scholarship:funded",
+        "scholarship:merit"
+      ],
+      "query_indices": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "rank": 3,
+      "candidate_id": "c1",
+      "name": "Fake Opp 0",
+      "organization": null,
+      "source_url": "https://org0.example.org/program",
+      "priority_label": "medium-priority (moderate fit)",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "eligibility_status": "potentially_eligible",
+      "actionability_status": "actionable",
+      "rationale": "Fits because your funding coverage aligns with the opportunity (verified evidence indicates full funding (coverage wording explicit)); your application timing aligns with the opportunity (verified deadline 2027-03-06 is ahead — actionable); your goal aligns with the opportunity (this is a scholarship, which matches your scholarship goal). Confidence is limited — several important requirements remain unverified.",
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "gaps": [],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "funding": {
+        "fit": "fully_funded_indicated",
+        "statement": "Verified evidence indicates full funding: \"fully funded\"",
+        "verified_quote": null,
+        "status": "unverified"
+      },
+      "deadline": {
+        "value": "6 March 2027",
+        "status": "current",
+        "note": "Verified deadline is ahead; opportunity is actionable now."
+      },
+      "strategy": {
+        "emphasize": [
+          "your funding coverage strength: funding required",
+          "your goal strength: scholarship goal"
+        ],
+        "prepare": [
+          "standard application materials (CV, transcripts, statement) as with any application — the opportunity's exact document list is not verified here"
+        ],
+        "verify": [
+          "degree level is unverified for this opportunity — profile targets a degree but the opportunity's level is not verified",
+          "field of study is unverified for this opportunity — opportunity field not established by verification",
+          "eligibility scope is unverified for this opportunity — opportunity states no verified eligibility rule",
+          "graduation timing is unverified for this opportunity — expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "academic background is unverified for this opportunity — no academic background evidence in profile"
+        ]
+      },
+      "evidence_ids": [
+        "ev0",
+        "ev1",
+        "ev2",
+        "o1"
+      ],
+      "epistemic_notes": [
+        "unresolved (looked for, not found): eligibility",
+        "unresolved (looked for, not found): application_url",
+        "unresolved (looked for, not found): program_identity"
+      ],
+      "objective_ids": [
+        "o1"
+      ],
+      "origin": "live_search",
+      "query_themes": [
+        "degree:assistantships",
+        "degree:funded",
+        "scholarship:funded",
+        "scholarship:merit"
+      ],
+      "query_indices": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "generated_at": "2026-01-01T00:00:00Z"
+}

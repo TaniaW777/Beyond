@@ -30,6 +30,15 @@ class Settings:
     discovery_token_budget: int = 200_000
     session_ttl_seconds: int = 3_600
     cors_origins: list[str] = field(default_factory=list)
+    # Phase 2B S2 (§11.2.4): 0 = use the TCP peer address. N > 0 = use the N-th
+    # X-Forwarded-For entry from the right. Only set it behind N real trusted
+    # proxies: otherwise any client can fake its address and escape per-IP limits.
+    trusted_proxy_hops: int = 0
+
+    @property
+    def search_budget_threshold(self) -> int:
+        """Discovery pre-check threshold (§11.2.3): min(12,000, budget)."""
+        return min(12_000, self.discovery_token_budget)
 
     def validate(self) -> None:
         errors: list[str] = []
@@ -44,6 +53,9 @@ class Settings:
             errors.append("DISCOVERY_TOKEN_BUDGET must be positive")
         if self.session_ttl_seconds <= 0:
             errors.append("SESSION_TTL_SECONDS must be positive")
+        hops = self.trusted_proxy_hops
+        if isinstance(hops, bool) or not isinstance(hops, int) or hops < 0:
+            errors.append("TRUSTED_PROXY_HOPS must be a whole number >= 0")
         if errors:
             raise ConfigError("; ".join(errors))
 
@@ -58,4 +70,16 @@ def load_settings() -> Settings:
         discovery_token_budget=int(os.environ.get("DISCOVERY_TOKEN_BUDGET", 200_000)),
         session_ttl_seconds=int(os.environ.get("SESSION_TTL_SECONDS", 3_600)),
         cors_origins=[o.strip() for o in origins_raw.split(",") if o.strip()],
+        trusted_proxy_hops=_parse_hops(os.environ.get("TRUSTED_PROXY_HOPS", "0")),
     )
+
+
+def _parse_hops(raw: str):
+    """A whole number, or the raw text so Settings.validate() can report it."""
+    raw = (raw or "").strip()
+    if raw == "":
+        return 0
+    try:
+        return int(raw, 10)
+    except ValueError:
+        return raw

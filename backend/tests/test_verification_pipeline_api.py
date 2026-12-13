@@ -113,6 +113,9 @@ def _seed_session(client, monkeypatch, candidates):
     import backend.app.main as m
     sid = client.post("/api/session").json()["session_id"]
     m.sessions.get(sid).data["candidates"] = [c.model_dump(mode="json") for c in candidates]
+    # B6: verification takes only the run's selected candidates (a real
+    # discovery run stores selected_ids; these tests seed the session directly)
+    m.sessions.get(sid).data["selected_ids"] = [c.candidate_id for c in candidates]
     return sid
 
 
@@ -139,7 +142,7 @@ def test_api_verify_missing_session(client):
 def test_api_verify_no_candidates(client):
     sid = client.post("/api/session").json()["session_id"]
     r = client.post("/api/verify", json={"session_id": sid})
-    assert r.status_code == 400 and "discover" in r.json()["detail"]
+    assert r.status_code == 400 and "discover" in r.json()["error"]["message"]
 
 
 def test_api_verify_selected_ids_only(client, monkeypatch):
@@ -151,14 +154,16 @@ def test_api_verify_selected_ids_only(client, monkeypatch):
                         [make_candidate(candidate_id="c1"), make_candidate(candidate_id="c2")])
     r = client.post("/api/verify", json={"session_id": sid, "candidate_ids": ["c2"]})
     assert r.status_code == 200
-    assert len(r.json()["verified"]) == 1
-    assert r.json()["verified"][0]["candidate_id"] == "c2"
+    # B6 (spec rev 118 §8.2): a one-ID request answers {verified: object, cached}
+    assert r.json()["verified"]["candidate_id"] == "c2"
+    assert r.json()["cached"] is False
+    assert [v["candidate_id"] for v in m.sessions.get(sid).data["verified"]] == ["c2"]
 
 
 def test_api_verify_unknown_candidate_id_rejected(client):
     sid = _seed_session(client, None, [make_candidate()])
     r = client.post("/api/verify", json={"session_id": sid, "candidate_ids": ["zzz"]})
-    assert r.status_code == 400 and "zzz" in r.json()["detail"]
+    assert r.status_code == 400 and "zzz" in r.json()["error"]["message"]
 
 
 def test_api_verify_conflicts_exposed(client, monkeypatch):
@@ -209,7 +214,10 @@ def test_discover_assigns_stable_candidate_ids(client, monkeypatch):
     r = client.post("/api/discover", json={"session_id": sid})
     ids = [c["candidate_id"] for c in r.json()["candidates"]]
     assert ids and ids[0] == "c1" and len(set(ids)) == len(ids)
-    # a second run continues numbering (session-stable)
+    # B5 (spec rev 118 7.1, 7.7): a second run starts a new generation, clears
+    # the earlier candidates and numbers again from c1 (unique per generation)
     r2 = client.post("/api/discover", json={"session_id": sid})
     ids2 = [c["candidate_id"] for c in r2.json()["candidates"]]
-    assert ids2 and ids2[0] == f"c{len(ids) + 1}"
+    assert ids2 and ids2[0] == "c1" and len(set(ids2)) == len(ids2)
+    assert r2.json()["generation"] == r.json()["generation"] + 1
+    assert [c["candidate_id"] for c in m.sessions.get(sid).data["candidates"]] == ids2

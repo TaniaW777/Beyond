@@ -1,0 +1,13 @@
+Synthetic provider response: ordinary text with a numbered list and a markdown link.
+Here are the opportunities I found for this search.
+
+1. **Example ML Scholarship**
+   URL: https://example.org/ml-scholarship
+   Host: Example University
+   Deadline: 6 March 2027
+   Location: Example Country
+   The page describes a fully funded master's scholarship. 【turn0search1】
+
+2. [Example Internship Programme](https://example.org/internships/summer)
+
+A closing remark that must not become a candidate: these examples are illustrative only.

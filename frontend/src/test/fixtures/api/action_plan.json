@@ -1,0 +1,276 @@
+{
+  "overview": {
+    "direction": "target direction not established",
+    "primary_objective": "Prepare competitive applications for the 0 strong opportunities in this session",
+    "preparation_priorities": [
+      "publications (high)"
+    ],
+    "n_priority_opportunities": 0,
+    "evidence_note": "Actions are based on the evidence currently available in this session.",
+    "advice_disclaimer": "Recommendations are strategic guidance, NOT official program requirements unless explicitly marked as verified."
+  },
+  "immediate_priorities": [],
+  "thirty_day": [
+    {
+      "action": "Collect official transcript and confirm expected graduation date in writing",
+      "rationale": "transcripts and verified graduation timing underpin nearly every application in the report",
+      "priority": "high",
+      "related_opportunity_ids": [],
+      "related_dimension": null,
+      "expected_outcome": "transcript in hand; graduation date confirmed",
+      "effort": "low",
+      "dependency": null
+    },
+    {
+      "action": "Update CV to evidence-first format: each entry states the demonstrated capability and result",
+      "rationale": "reusable across all listed opportunities; recommended preparation, not a verified requirement",
+      "priority": "high",
+      "related_opportunity_ids": [],
+      "related_dimension": null,
+      "expected_outcome": "one reusable CV draft",
+      "effort": "medium",
+      "dependency": null
+    },
+    {
+      "action": "Draft a reusable personal-statement foundation describing your background, direction and goals (not opportunity-specific)",
+      "rationale": "reduces per-application effort later; recommended preparation",
+      "priority": "medium",
+      "related_opportunity_ids": [],
+      "related_dimension": null,
+      "expected_outcome": "statement skeleton with 2-3 evidence paragraphs",
+      "effort": "medium",
+      "dependency": null
+    }
+  ],
+  "three_to_six_month": [
+    {
+      "action": "Join or initiate one research-style project and produce a technically documented write-up (method, results, limitations)",
+      "rationale": "addresses profile gap 'publications' (x)",
+      "priority": "high",
+      "related_opportunity_ids": [],
+      "related_dimension": "publications",
+      "expected_outcome": "evidence addressing 'publications'",
+      "effort": "high",
+      "dependency": null
+    }
+  ],
+  "application_preparation": [
+    {
+      "item": "CV",
+      "status": "recommended_preparation",
+      "reason": "reusable across all listed opportunities",
+      "official_requirement": false
+    },
+    {
+      "item": "Official transcript",
+      "status": "recommended_preparation",
+      "reason": "standard application evidence",
+      "official_requirement": false
+    },
+    {
+      "item": "Personal statement foundation",
+      "status": "recommended_preparation",
+      "reason": "reusable narrative base",
+      "official_requirement": false
+    },
+    {
+      "item": "Project portfolio / documented projects",
+      "status": "recommended_preparation",
+      "reason": "supports technical dimensions of your matches",
+      "official_requirement": false
+    }
+  ],
+  "gap_actions": [
+    {
+      "gap": "degree level unverified for 'Fake Opp 2'",
+      "evidence": "profile targets a degree but the opportunity's level is not verified",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify degree level from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "field of study unverified for 'Fake Opp 2'",
+      "evidence": "opportunity field not established by verification",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify field of study from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "eligibility unverified for 'Fake Opp 2'",
+      "evidence": "opportunity states no verified eligibility rule",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify eligibility from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "graduation timing unverified for 'Fake Opp 2'",
+      "evidence": "expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify graduation timing from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "degree level unverified for 'Fake Opp 1'",
+      "evidence": "profile targets a degree but the opportunity's level is not verified",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify degree level from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "field of study unverified for 'Fake Opp 1'",
+      "evidence": "opportunity field not established by verification",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify field of study from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "eligibility unverified for 'Fake Opp 1'",
+      "evidence": "opportunity states no verified eligibility rule",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify eligibility from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "graduation timing unverified for 'Fake Opp 1'",
+      "evidence": "expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify graduation timing from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "degree level unverified for 'Fake Opp 0'",
+      "evidence": "profile targets a degree but the opportunity's level is not verified",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify degree level from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    },
+    {
+      "gap": "field of study unverified for 'Fake Opp 0'",
+      "evidence": "opportunity field not established by verification",
+      "impact": "unresolved requirement — verify before treating as an application target (not a deficiency)",
+      "action": "Verify field of study from the official source",
+      "timeframe": "30 days",
+      "related_opportunities": [],
+      "kind": "unknown"
+    }
+  ],
+  "skill_development": [
+    {
+      "skill": "publications",
+      "connected_to": "profile gap: x",
+      "action": "Join or initiate one research-style project and produce a technically documented write-up (method, results, limitations)"
+    }
+  ],
+  "portfolio": [
+    {
+      "objective": "Produce one research-style write-up",
+      "demonstrates": "research methods and structured reasoning",
+      "artifact": "short technical report (method, evaluation, limitations)",
+      "related_gap": "publications",
+      "timeframe": "3-6 months"
+    }
+  ],
+  "networking": [
+    {
+      "action": "Reconnect with mentors or supervisors who know your work well enough to write about it specifically",
+      "rationale": "groundwork for recommendation letters"
+    }
+  ],
+  "positioning": "Positioning could not be established from the available profile.",
+  "success_metrics": [
+    {
+      "horizon": "30 days",
+      "metric": "0 verification questions from the report resolved from official sources"
+    },
+    {
+      "horizon": "30 days",
+      "metric": "3 30-day actions completed (CV, transcript, project documentation)"
+    },
+    {
+      "horizon": "3 months",
+      "metric": "2 portfolio artifacts documented to evidence-grade"
+    },
+    {
+      "horizon": "6 months",
+      "metric": "application materials ready before the next cycles open"
+    }
+  ],
+  "opportunity_next_steps": [],
+  "verification_reminders": [
+    {
+      "issue": "degree level for 'Fake Opp 2' could not be verified",
+      "action": "verify degree level from the official source (https://org2.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c3"
+      ]
+    },
+    {
+      "issue": "field of study for 'Fake Opp 2' could not be verified",
+      "action": "verify field of study from the official source (https://org2.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c3"
+      ]
+    },
+    {
+      "issue": "eligibility for 'Fake Opp 2' could not be verified",
+      "action": "verify eligibility from the official source (https://org2.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c3"
+      ]
+    },
+    {
+      "issue": "graduation timing for 'Fake Opp 2' could not be verified",
+      "action": "verify graduation timing from the official source (https://org2.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c3"
+      ]
+    },
+    {
+      "issue": "degree level for 'Fake Opp 1' could not be verified",
+      "action": "verify degree level from the official source (https://org1.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c2"
+      ]
+    },
+    {
+      "issue": "field of study for 'Fake Opp 1' could not be verified",
+      "action": "verify field of study from the official source (https://org1.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c2"
+      ]
+    },
+    {
+      "issue": "eligibility for 'Fake Opp 1' could not be verified",
+      "action": "verify eligibility from the official source (https://org1.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c2"
+      ]
+    },
+    {
+      "issue": "graduation timing for 'Fake Opp 1' could not be verified",
+      "action": "verify graduation timing from the official source (https://org1.example.org/program) before treating this opportunity as an application target",
+      "related_opportunity_ids": [
+        "c2"
+      ]
+    }
+  ],
+  "generated_at": "2026-01-01T00:00:00Z"
+}

@@ -16,6 +16,7 @@ from ..schemas import (Claim, ClaimCategory, ClaimStatus, ProfileAnalysis,
                        utcnow)
 from ..verification.claims import parse_exact_date
 from .normalize import (country_excluded, country_in_region, field_relatedness,
+                        infer_opportunity_type, is_type_compatible, is_wrong_type,
                         level_of, month_year, norm_text, region_of)
 
 
@@ -32,6 +33,12 @@ def _claim_confidence(c: Claim) -> str:
     if c.status == ClaimStatus.UNVERIFIED:
         return "low"
     return "low"
+
+
+def _goal_label(obj) -> str:
+    """User-facing name of an objective, without its internal id (shown in
+    report strategy text); the id stays in evidence_ids / objective_ids."""
+    return f"{obj.type.replace('_', ' ')} goal"
 
 
 def _row(category, requirement, status, explanation, profile_side=None,
@@ -64,6 +71,7 @@ class RequirementMatcher:
         rows.append(self.professional(profile, v))
         rows.append(self.leadership(profile, v))
         rows.append(self.career_direction(profile, v))
+        rows.append(self.objective_alignment(profile, v))
         return rows
 
     # --- dimensions -------------------------------------------------------
@@ -133,6 +141,17 @@ class RequirementMatcher:
                     profile_side=target or current)
 
     def funding(self, p: ProfileAnalysis, v: VerifiedOpportunity):
+        opp_type = infer_opportunity_type(
+            name=v.candidate.name,
+            raw_details=v.candidate.raw_details or "",
+            found_in_queries=v.candidate.found_in_queries,
+            claims=v.claims,
+            candidate_type=v.candidate.opportunity_type,
+        )
+        if opp_type in ("job", "part_time_job"):
+            return _row("funding", "compensation/salary (not scholarship funding)",
+                        RequirementStatus.NOT_APPLICABLE,
+                        "funding coverage is not applicable to employment opportunities — compensation applies")
         claim = _claim(v, ClaimCategory.FUNDING) or _claim(v, ClaimCategory.FUNDING_SCOPE)
         needs_funding = any(c.kind.value == "funding_requirement" and c.explicitly_stated
                             for c in p.constraints)
@@ -401,6 +420,100 @@ class RequirementMatcher:
                     RequirementStatus.CONTRADICTED,
                     f"stated direction does not align with '{field_claim.value}'",
                     claim=field_claim, profile_side=target)
+
+    def objective_alignment(self, p: ProfileAnalysis, v: VerifiedOpportunity) -> RequirementMatch:
+        objectives = p.search_signals.objectives
+        if not objectives:
+            return _row("objective_alignment", "no specific objectives extracted",
+                        RequirementStatus.NOT_APPLICABLE,
+                        "profile has no specific extracted objectives")
+
+        opp_type = infer_opportunity_type(
+            name=v.candidate.name,
+            raw_details=v.candidate.raw_details or "",
+            found_in_queries=v.candidate.found_in_queries,
+            claims=v.claims,
+            candidate_type=v.candidate.opportunity_type,
+        )
+
+        active_objs = [o for o in objectives if o.horizon == "now"] or objectives
+
+        if any(o.type == "other" for o in active_objs):
+            return _row("objective_alignment", "broad/general objective",
+                        RequirementStatus.SUPPORTED,
+                        "profile objective allows broad/general opportunities",
+                        profile_side="other")
+
+        if opp_type is None:
+            return _row("objective_alignment", "opportunity type unverified",
+                        RequirementStatus.UNKNOWN,
+                        "opportunity type could not be established from verified claims or discovery evidence",
+                        profile_side="; ".join(_goal_label(o) for o in active_objs))
+
+        # Check for matching/compatible objective
+        matching_obj = None
+        for obj in active_objs:
+            if is_type_compatible(opp_type, obj.type):
+                matching_obj = obj
+                break
+
+        if matching_obj is None:
+            req_types = ", ".join(o.type for o in active_objs)
+            return _row("objective_alignment", f"opportunity type: {opp_type}",
+                        RequirementStatus.CONTRADICTED,
+                        f"opportunity type '{opp_type}' does not match requested objective type(s): {req_types}",
+                        profile_side="; ".join(_goal_label(o) for o in active_objs),
+                        claim=_claim(v, ClaimCategory.PROGRAM_TYPE))
+
+        obj = matching_obj
+        status = RequirementStatus.SUPPORTED
+        # user-facing wording (rationale, strengths): no internal objective id;
+        # the id stays in evidence_ids / OpportunityMatch.objective_ids
+        opp_label, goal_label = opp_type.replace("_", " "), obj.type.replace("_", " ")
+        article = "an" if opp_label[:1] in "aeiou" else "a"
+        expl_parts = [f"this is {article} {opp_label}, which matches your {goal_label} goal"]
+
+        if opp_type != obj.type:
+            status = RequirementStatus.PARTIAL
+            expl_parts = [f"this is {article} {opp_label}, which is compatible with your {goal_label} goal"]
+
+        # Check field alignment if objective has specific field
+        if obj.field:
+            field_claim = _claim(v, ClaimCategory.FIELD)
+            if field_claim and field_claim.value:
+                rel = field_relatedness(obj.field, field_claim.value)
+                if rel >= 1.0:
+                    expl_parts.append(f"field aligns with objective field '{obj.field}'")
+                elif rel >= 0.5:
+                    status = RequirementStatus.PARTIAL
+                    expl_parts.append(f"field is adjacent to objective field '{obj.field}'")
+                else:
+                    status = RequirementStatus.PARTIAL
+                    expl_parts.append(f"field '{field_claim.value}' differs from objective field '{obj.field}'")
+
+        # Check academic level alignment if objective has specific level
+        if obj.level:
+            deg_claim = _claim(v, ClaimCategory.DEGREE_LEVEL) or _claim(v, ClaimCategory.PROGRAM_TYPE)
+            if deg_claim and deg_claim.value:
+                opp_lvl = level_of(deg_claim.value)
+                obj_lvl = level_of(obj.level)
+                if opp_lvl and obj_lvl and opp_lvl != obj_lvl:
+                    status = RequirementStatus.PARTIAL
+                    expl_parts.append(f"opportunity level ({opp_lvl}) differs from objective level ({obj_lvl})")
+
+        # Check compensation preference for jobs/internships
+        if obj.compensation in ("paid", "unpaid"):
+            all_text = norm_text(" ".join(filter(None, [c.value for c in v.claims] + [v.candidate.raw_details or ""])))
+            if obj.compensation == "paid" and "unpaid" in all_text and "paid" not in all_text:
+                status = RequirementStatus.CONTRADICTED
+                expl_parts.append("opportunity appears unpaid while objective requests paid")
+
+        row = _row("objective_alignment", f"objective: {obj.type}",
+                   status, "; ".join(expl_parts),
+                   profile_side=_goal_label(obj),
+                   claim=_claim(v, ClaimCategory.PROGRAM_TYPE))
+        row.evidence_ids = [obj.id]
+        return row
 
 
 def _profile_country(p: ProfileAnalysis) -> str | None:

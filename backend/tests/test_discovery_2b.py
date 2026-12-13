@@ -235,7 +235,7 @@ def test_api_discover_requires_analysis_first(client):
     sid = client.post("/api/session").json()["session_id"]
     r = client.post("/api/discover", json={"session_id": sid})
     assert r.status_code == 400
-    assert "profile" in r.json()["detail"]
+    assert "profile" in r.json()["error"]["message"]
 
 
 def test_api_discover_degraded_status_explicit(client, monkeypatch):

@@ -1,0 +1,8 @@
+Synthetic provider response containing citation markers but no source URL.
+Here is what I found.
+
+1. **Example Cited Fellowship**
+   The answer refers to this fellowship as 【turn0search2】 and again as [cite:example-fellowship].
+   Deadline: 6 March 2027
+
+These citations are unverified attribution markers, not source links.
