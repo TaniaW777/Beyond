@@ -38,6 +38,15 @@ export default defineConfig(({ mode }) => {
       watch: {
         ignored: ["**/.figma/**"],
       },
+      // Beyond API in development (decision D4): same-origin /api requests go to
+      // the local backend, so no CORS change is needed. BEYOND_API_TARGET
+      // overrides the address; production serves /api from the same origin.
+      proxy: {
+        "/api": {
+          target: process.env.BEYOND_API_TARGET || "http://127.0.0.1:8000",
+          changeOrigin: false,
+        },
+      },
     },
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || "0.0.0.0",
