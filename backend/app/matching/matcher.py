@@ -10,6 +10,7 @@ support.
 from __future__ import annotations
 
 from datetime import date
+import re
 
 from ..schemas import (Claim, ClaimCategory, ClaimStatus, ProfileAnalysis,
                        RequirementMatch, RequirementStatus, VerifiedOpportunity,
@@ -20,10 +21,20 @@ from .normalize import (country_excluded, country_in_region, field_relatedness,
                         level_of, month_year, norm_text, region_of)
 
 
-def _claim(v: VerifiedOpportunity, cat: ClaimCategory) -> Claim | None:
-    for c in v.claims:
-        if (c.category or ClaimCategory(c.field)) == cat:
-            return c
+def _claim_cat(c: Claim) -> ClaimCategory | None:
+    if c.category is not None:
+        return c.category
+    try:
+        return ClaimCategory(c.field)
+    except ValueError:
+        return None
+
+
+def _claim(v: VerifiedOpportunity, *cats: ClaimCategory) -> Claim | None:
+    for cat in cats:
+        for c in v.claims:
+            if _claim_cat(c) == cat:
+                return c
     return None
 
 
@@ -148,10 +159,10 @@ class RequirementMatcher:
             claims=v.claims,
             candidate_type=v.candidate.opportunity_type,
         )
-        if opp_type in ("job", "part_time_job"):
+        if opp_type in ("job", "part_time_job", "internship"):
             return _row("funding", "compensation/salary (not scholarship funding)",
                         RequirementStatus.NOT_APPLICABLE,
-                        "funding coverage is not applicable to employment opportunities — compensation applies")
+                        "funding coverage is not applicable to employment/internship opportunities — compensation applies")
         claim = _claim(v, ClaimCategory.FUNDING) or _claim(v, ClaimCategory.FUNDING_SCOPE)
         needs_funding = any(c.kind.value == "funding_requirement" and c.explicitly_stated
                             for c in p.constraints)
@@ -163,7 +174,10 @@ class RequirementMatcher:
             expl = "funding evidence conflicts between sources — uncertainty preserved"
         else:
             val = norm_text((claim.value or "") + " " + (claim.quote or ""))
-            if "fully fund" in val or ("full" in val and "fund" in val):
+            if re.search(
+                r"\bfull(?:y)?[ -]?fund(?:ed|ing)\b|\bfull\s+(?:scholarship|tuition|fellowship|grant)\b",
+                val,
+            ):
                 status = RequirementStatus.SUPPORTED
                 expl = "verified evidence indicates full funding (coverage wording explicit)"
             elif any(w in val for w in ("tuition", "stipend", "living", "travel",
@@ -501,17 +515,34 @@ class RequirementMatcher:
                     status = RequirementStatus.PARTIAL
                     expl_parts.append(f"opportunity level ({opp_lvl}) differs from objective level ({obj_lvl})")
 
-        # Check compensation preference for jobs/internships
+        # Check compensation preference strictly from VERIFIED claims (never raw_details)
         if obj.compensation in ("paid", "unpaid"):
-            all_text = norm_text(" ".join(filter(None, [c.value for c in v.claims] + [v.candidate.raw_details or ""])))
-            if obj.compensation == "paid" and "unpaid" in all_text and "paid" not in all_text:
-                status = RequirementStatus.CONTRADICTED
-                expl_parts.append("opportunity appears unpaid while objective requests paid")
+            comp_claim = (
+                _claim(v, ClaimCategory.COMPENSATION, ClaimCategory.FUNDING, ClaimCategory.FUNDING_SCOPE)
+            )
+            verified_texts = [
+                norm_text(f"{c.value or ''} {c.quote or ''}")
+                for c in v.claims
+                if c.status == ClaimStatus.VERIFIED
+                and _claim_cat(c) in (ClaimCategory.COMPENSATION, ClaimCategory.FUNDING, ClaimCategory.FUNDING_SCOPE)
+            ]
+            verified_blob = " ".join(t for t in verified_texts if t)
+            is_unpaid = bool(re.search(r"\bunpaid\b|\bnon[- ]paid\b|\bno (?:pay|salary|stipend)\b|\bvolunteer\b", verified_blob))
+            is_paid = bool(re.search(r"\bpaid\b|\bstipend\b|\bsalary\b|\bhourly wage\b|\bremunerated\b|\ballowance\b", verified_blob))
+            if comp_claim and comp_claim.status == ClaimStatus.VERIFIED and verified_blob:
+                if obj.compensation == "paid" and is_unpaid and not is_paid:
+                    status = RequirementStatus.CONTRADICTED
+                    expl_parts.append("verified compensation evidence indicates unpaid while objective requests paid")
+                elif obj.compensation == "paid" and is_paid and not is_unpaid:
+                    expl_parts.append("verified compensation confirms paid support")
+                elif obj.compensation == "unpaid" and is_paid and not is_unpaid:
+                    status = RequirementStatus.CONTRADICTED
+                    expl_parts.append("verified compensation evidence indicates paid-only role while objective specifies unpaid")
 
         row = _row("objective_alignment", f"objective: {obj.type}",
                    status, "; ".join(expl_parts),
                    profile_side=_goal_label(obj),
-                   claim=_claim(v, ClaimCategory.PROGRAM_TYPE))
+                   claim=_claim(v, ClaimCategory.OPPORTUNITY_TYPE, ClaimCategory.PROGRAM_TYPE))
         row.evidence_ids = [obj.id]
         return row
 

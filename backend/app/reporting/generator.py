@@ -35,13 +35,25 @@ _CATEGORY_LABEL = {
 def _claim(v: VerifiedOpportunity, *cats: ClaimCategory) -> Claim | None:
     for cat in cats:
         for c in v.claims:
-            if (c.category or ClaimCategory(c.field)) == cat:
+            ccat = c.category
+            if ccat is None:
+                try:
+                    ccat = ClaimCategory(c.field)
+                except ValueError:
+                    continue
+            if ccat == cat:
                 return c
     return None
 
 
 def _funding(m: OpportunityMatch, v: VerifiedOpportunity) -> ReportFunding:
     fit = m.funding_fit
+    frow = next((r for r in m.requirement_matches if r.category == "funding"), None)
+    if frow and frow.status == RequirementStatus.NOT_APPLICABLE:
+        return ReportFunding(fit=FundingFit.UNKNOWN.value,
+                             statement="Funding coverage is not applicable to employment/"
+                                       "internship opportunities — compensation applies.",
+                             status="unknown")
     claim = _claim(v, ClaimCategory.FUNDING, ClaimCategory.FUNDING_SCOPE)
     if fit == FundingFit.FULLY_FUNDED_INDICATED:
         status = "verified" if claim and claim.status == ClaimStatus.VERIFIED else "unverified"
