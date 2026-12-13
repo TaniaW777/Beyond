@@ -260,7 +260,7 @@ def test_api_chat_prerequisite_chain(client, monkeypatch):
     import backend.app.main as m
     sid = client.post("/api/session").json()["session_id"]
     r = client.post("/api/advisor/chat", json={"session_id": sid, "message": "hi"})
-    assert r.status_code == 400 and "Phase 2A" in r.json()["detail"]
+    assert r.status_code == 400 and "Phase 2A" in r.json()["error"]["message"]
     p, opps, matches, report, plan = build_context_parts()
     s = m.sessions.get(sid)
     for key, val, phase in (
@@ -271,7 +271,7 @@ def test_api_chat_prerequisite_chain(client, monkeypatch):
         s.data[key] = (val.model_dump(mode="json") if not isinstance(val, list)
                        else [v.model_dump(mode="json") for v in val])
         r = client.post("/api/advisor/chat", json={"session_id": sid, "message": "hi"})
-        assert r.status_code == 400 and phase in r.json()["detail"]
+        assert r.status_code == 400 and phase in r.json()["error"]["message"]
 
 
 def test_api_chat_message_validation(client, monkeypatch):
@@ -290,7 +290,7 @@ def test_api_chat_opportunity_reference(client, monkeypatch):
     assert ok.status_code == 200
     bad = client.post("/api/advisor/chat", json={
         "session_id": sid, "message": "q", "opportunity_id": "zz"})
-    assert bad.status_code == 400 and "zz" in bad.json()["detail"]
+    assert bad.status_code == 400 and "zz" in bad.json()["error"]["message"]
 
 
 def test_api_chat_provider_failure_503(client, monkeypatch):
@@ -302,7 +302,7 @@ def test_api_chat_provider_failure_503(client, monkeypatch):
         FL("a", behavior="rate_limited"), FL("b", behavior="unavailable")]))
     r = client.post("/api/advisor/chat", json={"session_id": sid, "message": "q"})
     assert r.status_code == 503
-    assert "advisor unavailable" in str(r.json()["detail"])
+    assert r.json()["error"]["code"] == "advisor_unavailable"      # B7 envelope
 
 
 def test_api_chat_session_isolation(client, monkeypatch):
