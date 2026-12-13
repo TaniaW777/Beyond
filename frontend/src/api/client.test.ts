@@ -115,6 +115,49 @@ describe("request: failures without an envelope", () => {
     outer.abort()
     await expect(pending).rejects.toBeInstanceOf(DOMException)
   })
+
+  it("an already-aborted outer signal aborts immediately without triggering timeout", async () => {
+    const outer = new AbortController()
+    outer.abort()
+    let seenAborted = false
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => {
+      seenAborted = Boolean(init.signal?.aborted)
+      return Promise.reject(new DOMException("aborted", "AbortError"))
+    }))
+    await expect(request("GET", "/api/status", { signal: outer.signal })).rejects.toBeInstanceOf(DOMException)
+    expect(seenAborted).toBe(true)
+  })
+
+  it("slow Groq profile and chat calls (>90s, <195s) complete cleanly instead of timing out prematurely", async () => {
+    vi.useFakeTimers()
+    const { submitProfile, advisorChat, TIMEOUTS_MS } = await import("./endpoints")
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const done = setTimeout(() => {
+        resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      }, 150_000)
+      init.signal?.addEventListener("abort", () => {
+        clearTimeout(done)
+        reject(new DOMException("aborted", "AbortError"))
+      })
+    })))
+
+    const pReq = submitProfile({ immediate_priority: "Find ML internships" })
+    await vi.advanceTimersByTimeAsync(150_000)
+    await expect(pReq).resolves.toEqual({ ok: true })
+
+    const cReq = advisorChat("s1", 1, "Which first?")
+    await vi.advanceTimersByTimeAsync(150_000)
+    await expect(cReq).resolves.toEqual({ ok: true })
+
+    // Above 195s, client aborts with retryable timeout error
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_r, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+    })))
+    const slowReq = failure(advisorChat("s1", 1, "Still working?"))
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.chat)
+    const err = await slowReq
+    expect(err).toMatchObject({ status: 0, code: "timeout", retryable: true })
+  })
 })
 
 describe("parseRetryAfter", () => {

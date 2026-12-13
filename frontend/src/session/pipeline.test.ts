@@ -414,6 +414,22 @@ describe("advisor chat and ending the session", () => {
     expect(h.calls.filter((c) => c === "advisorChat")).toHaveLength(1)
   })
 
+  it("timeout errors never trigger automatic duplicate profile or chat POSTs", async () => {
+    const hProfile = harness({ submitProfile: async () => { throw err("timeout", 0, true) } })
+    await hProfile.pipeline.run()
+    expect(hProfile.calls.filter((c) => c === "submitProfile")).toHaveLength(1)
+    expect(hProfile.state().stages.profile).toBe("failed")
+    expect(hProfile.state().stageErrors.profile?.code).toBe("timeout")
+
+    const hChat = harness({ advisorChat: async () => { throw err("timeout", 0, true) } }, { sessionId: "s1" })
+    hChat.store.dispatch({ type: "chat/draft", value: "long advisor question" })
+    await hChat.pipeline.sendChat("long advisor question")
+    expect(hChat.calls.filter((c) => c === "advisorChat")).toHaveLength(1)
+    expect(hChat.state().chat.draft).toBe("long advisor question")
+    expect(hChat.state().chat.error?.code).toBe("timeout")
+    expect(hChat.state().chat.sending).toBe(false)
+  })
+
   it("endSession deletes on the server and forgets everything; 404 counts as done", async () => {
     const h = harness({}, { sessionId: "s1" })
     await h.pipeline.run()

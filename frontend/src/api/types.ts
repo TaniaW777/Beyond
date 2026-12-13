@@ -16,6 +16,31 @@ export type DiscoveryStatus =
   | "primary_failed_fallback_failed"
   | "search_busy"
 
+export type ClaimCategory =
+  | "program_identity"
+  | "organization"
+  | "program_type"
+  | "opportunity_type"
+  | "degree_level"
+  | "field"
+  | "study_location"
+  | "funding"
+  | "funding_scope"
+  | "compensation"
+  | "tuition_coverage"
+  | "living_support"
+  | "travel_support"
+  | "deadline"
+  | "application_open_date"
+  | "eligibility"
+  | "citizenship_eligibility"
+  | "academic_requirements"
+  | "language_requirements"
+  | "application_url"
+  | "program_url"
+  | "application_status"
+  | "program_duration"
+
 export type ClaimStatus = "verified" | "unverified" | "missing" | "not_found" | "conflicting" | "stale"
 export type SourceKind = "official" | "secondary" | "unknown"
 export type SourceClassification =
@@ -54,8 +79,10 @@ export type ObjectiveType =
   | "part_time_job"
   | "scholarship"
   | "fellowship"
-  | "research_position"
   | "degree_program"
+  | "research_position"
+  | "training"
+  | "competition"
   | "grant"
   | "other"
 
@@ -344,7 +371,7 @@ export interface Claim {
   source_url: string | null
   quote: string | null
   fetched_at: string | null
-  category: string | null
+  category: ClaimCategory | string | null
   qualifiers: string[]
   evidence_ids: string[]
   note: string | null
@@ -354,7 +381,7 @@ export interface Evidence {
   source_url: string
   source_type: SourceClassification
   snippet: string
-  category: string | null
+  category: ClaimCategory | string | null
   evidence_date: string | null
   fetched_at: string
   provenance: string
@@ -408,6 +435,7 @@ export interface OpportunityMatch {
   actionability_status: ActionabilityStatus
   funding_fit: FundingFit
   overall_status: string | null
+  objective_ids: string[]
 }
 export interface MatchResponse {
   ranking: {

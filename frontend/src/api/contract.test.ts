@@ -11,8 +11,12 @@ import type {
   AdvisorHistory,
   AdvisorResponse,
   ApiErrorBody,
+  ClaimCategory,
   DiscoverResponse,
+  MatchResponse,
+  ObjectiveType,
   OpportunityCandidate,
+  OpportunityMatch,
   OpportunityReport,
   ProfileAnalysis,
   ProfileResponse,
@@ -31,6 +35,7 @@ import advisorChat from "../test/fixtures/api/advisor_chat.json"
 import advisorHistory from "../test/fixtures/api/advisor_history.json"
 import discover from "../test/fixtures/api/discover.json"
 import errorBusy from "../test/fixtures/api/error_busy.json"
+import matchFixture from "../test/fixtures/api/match.json"
 import profile from "../test/fixtures/api/profile.json"
 import report from "../test/fixtures/api/report.json"
 import sessionCreated from "../test/fixtures/api/session_created.json"
@@ -86,6 +91,17 @@ const VERIFIED: Keys<VerifiedOpportunity> = {
   verified_at: true, candidate_id: true, source_classification: true, evidence: true,
   unresolved: true, conflicts: true, stale_claims: true, resolution_note: true, overall_status: true,
 }
+const MATCH_RESPONSE: Keys<MatchResponse> = { ranking: true, matches: true, note: true }
+const MATCH_RANKING_ITEM: Keys<MatchResponse["ranking"][number]> = {
+  rank: true, candidate_id: true, opportunity: true, eligibility_status: true,
+  compatibility_score: true, confidence_score: true, funding_fit: true, actionability_status: true,
+}
+const OPPORTUNITY_MATCH: Keys<OpportunityMatch> = {
+  candidate_id: true, opportunity_name: true, eligibility_status: true,
+  compatibility_score: true, confidence_score: true, requirement_matches: true,
+  strengths: true, risks: true, unknowns: true, gaps: true, ranking_reasons: true,
+  actionability_status: true, funding_fit: true, overall_status: true, objective_ids: true,
+}
 const REPORT: Keys<OpportunityReport> = { overview: true, entries: true, generated_at: true }
 const REPORT_OVERVIEW: Keys<ReportOverview> = {
   title: true, n_opportunities: true, profile_summary: true, generation_status: true,
@@ -129,6 +145,9 @@ describe("fixtures have exactly the fields the types declare", () => {
     ["discover.candidates[0]", discover.candidates[0], CANDIDATE],
     ["verify_one", verifyOne, VERIFY_ONE],
     ["verify_one.verified", verifyOne.verified, VERIFIED],
+    ["match", matchFixture, MATCH_RESPONSE],
+    ["match.ranking[0]", matchFixture.ranking[0], MATCH_RANKING_ITEM],
+    ["match.matches[0]", matchFixture.matches[0], OPPORTUNITY_MATCH],
     ["report", report, REPORT],
     ["report.overview", report.overview, REPORT_OVERVIEW],
     ["report.entries[0]", report.entries[0], REPORT_ENTRY],
@@ -139,6 +158,15 @@ describe("fixtures have exactly the fields the types declare", () => {
   ])("%s", (_name, fixture, keys) => {
     expect(fixture).toBeTruthy()
     expect(sorted(fixture as object)).toEqual(sorted(keys))
+  })
+
+  it("OpportunityMatch handles populated and empty objective_ids arrays", () => {
+    const populated: OpportunityMatch = matchFixture.matches[0] as OpportunityMatch
+    expect(Array.isArray(populated.objective_ids)).toBe(true)
+    expect(populated.objective_ids).toEqual(["o1"])
+
+    const emptyMatch: OpportunityMatch = { ...populated, objective_ids: [] }
+    expect(emptyMatch.objective_ids).toEqual([])
   })
 
   it("the journey fixtures are internally consistent", () => {
@@ -201,8 +229,57 @@ describe("endpoint functions send the backend's exact request shape", () => {
     }
   })
 
-  it("long operations get the spec's timeouts", () => {
-    expect(api.TIMEOUTS_MS).toEqual({ profile: 90_000, discover: 1_020_000, verify: 120_000,
-                                      chat: 90_000, default: 15_000 })
+  it("long operations get aligned timeouts without flattening non-180s routes", () => {
+    expect(api.TIMEOUTS_MS).toEqual({ profile: 195_000, discover: 1_020_000, verify: 120_000,
+                                      chat: 195_000, default: 15_000 })
+  })
+
+  it("ObjectiveType matches the backend canonical ObjectiveType enum", () => {
+    const ALL_OBJECTIVE_TYPES: Record<ObjectiveType, true> = {
+      internship: true,
+      job: true,
+      part_time_job: true,
+      scholarship: true,
+      fellowship: true,
+      degree_program: true,
+      research_position: true,
+      training: true,
+      competition: true,
+      grant: true,
+      other: true,
+    }
+    expect(Object.keys(ALL_OBJECTIVE_TYPES).sort()).toEqual([
+      "competition", "degree_program", "fellowship", "grant", "internship",
+      "job", "other", "part_time_job", "research_position", "scholarship", "training",
+    ])
+  })
+
+  it("ClaimCategory includes opportunity_type and compensation alongside all backend categories", () => {
+    const ALL_CLAIM_CATEGORIES: Record<ClaimCategory, true> = {
+      program_identity: true,
+      organization: true,
+      program_type: true,
+      opportunity_type: true,
+      degree_level: true,
+      field: true,
+      study_location: true,
+      funding: true,
+      funding_scope: true,
+      compensation: true,
+      tuition_coverage: true,
+      living_support: true,
+      travel_support: true,
+      deadline: true,
+      application_open_date: true,
+      eligibility: true,
+      citizenship_eligibility: true,
+      academic_requirements: true,
+      language_requirements: true,
+      application_url: true,
+      program_url: true,
+      application_status: true,
+      program_duration: true,
+    }
+    expect(Object.keys(ALL_CLAIM_CATEGORIES)).toHaveLength(23)
   })
 })

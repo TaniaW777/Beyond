@@ -88,7 +88,12 @@ export async function request<T>(method: string, path: string, options: RequestO
     controller.abort()
   }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   const onOuterAbort = () => controller.abort()
-  options.signal?.addEventListener("abort", onOuterAbort)
+  if (options.signal?.aborted) {
+    clearTimeout(timer)
+    controller.abort()
+  } else {
+    options.signal?.addEventListener("abort", onOuterAbort)
+  }
 
   const init: RequestInit = { method, signal: controller.signal, headers: {} }
   if (options.json !== undefined) {

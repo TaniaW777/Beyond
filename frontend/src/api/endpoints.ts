@@ -1,6 +1,7 @@
-// One function per Beyond endpoint (spec rev 118 §8.2, §9.1). Timeouts follow
-// §9.1: profile 90 s, discover 1,020 s (4 searches x 240 s + margin), verify
-// 120 s, chat 90 s, everything else 15 s.
+// One function per Beyond endpoint (spec rev 118 §8.2, §9.1). Timeouts exceed
+// backend Groq socket timeouts cleanly: profile 195 s (GroqProvider 180 s +
+// 15 s margin), discover 1,020 s (4 searches x 240 s + margin), verify 120 s,
+// chat 195 s (GroqProvider 180 s + 15 s margin), everything else 15 s.
 
 import { request } from "./client"
 import type {
@@ -19,10 +20,10 @@ import type {
 } from "./types"
 
 export const TIMEOUTS_MS = {
-  profile: 90_000,
+  profile: 195_000,
   discover: 1_020_000,
   verify: 120_000,
-  chat: 90_000,
+  chat: 195_000,
   default: 15_000,
 } as const
 
