@@ -219,13 +219,13 @@ def test_api_report_missing_prerequisites(client, monkeypatch):
     import backend.app.main as m
     sid = client.post("/api/session").json()["session_id"]
     r = client.post("/api/report", json={"session_id": sid})
-    assert r.status_code == 400 and "profile" in r.json()["detail"]
+    assert r.status_code == 400 and "profile" in r.json()["error"]["message"]
     m.sessions.get(sid).data["profile_analysis"] = profile().model_dump(mode="json")
     r = client.post("/api/report", json={"session_id": sid})
-    assert r.status_code == 400 and "verify" in r.json()["detail"]
+    assert r.status_code == 400 and "verify" in r.json()["error"]["message"]
     m.sessions.get(sid).data["verified"] = [full_opp().model_dump(mode="json")]
     r = client.post("/api/report", json={"session_id": sid})
-    assert r.status_code == 400 and "match" in r.json()["detail"]
+    assert r.status_code == 400 and "match" in r.json()["error"]["message"]
 
 
 def test_api_report_selected_ids(client, monkeypatch):
@@ -248,7 +248,7 @@ def test_api_report_empty_selection_rejected(client, monkeypatch):
 def test_api_report_unknown_ids_rejected(client, monkeypatch):
     sid = _seed_full(client, monkeypatch, [full_opp()])
     r = client.post("/api/report", json={"session_id": sid, "opportunity_ids": ["zz"]})
-    assert r.status_code == 400 and "zz" in r.json()["detail"]
+    assert r.status_code == 400 and "zz" in r.json()["error"]["message"]
 
 
 def test_api_report_session_isolation(client, monkeypatch):
