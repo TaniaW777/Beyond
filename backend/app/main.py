@@ -1,9 +1,12 @@
-"""Beyond backend — FastAPI application (Phase 1 foundation).
+"""Beyond backend — FastAPI application (Phases 1–2G single-worker API).
 
-Wires together: config -> LLM chain (Groq only for now), discovery service
-(Groq browser search + user links + explicit degraded state), verification
-primitive, matcher, and session-only storage. No feature endpoints yet beyond
-status/foundation plumbing and one matcher demo route.
+Wires together: config -> Groq LLM chain, Strategic Profile Analysis (2A),
+Opportunity Discovery (2B: Groq browser search + OFY curated fallback + user
+links + explicit degraded state), Official-Source Verification (2C),
+Deterministic Matching & Ranking (2D), Opportunity Report (2E), Strategic
+Action Plan (2F), Grounded Strategic Advisor Chat (2G), session-only
+in-memory storage + reload recovery (R1/B8), SSRF-safe fetching (S1), and
+always-on rolling-window rate limits, slots, and shared search budget (S2).
 """
 from __future__ import annotations
 
@@ -267,8 +270,9 @@ class DiscoverRequest(BaseModel):
 
 # --- Phase 2B: Eyes — discovery ---------------------------------------------
 # Profile analysis -> SearchIntent -> targeted queries -> Groq browser search
-# -> raw UNVERIFIED candidates (Phase 2C verification has NOT been implemented;
-# nothing here scores, verifies, or recommends). Session-only storage.
+# -> raw UNVERIFIED candidates. POST /api/discover itself returns unverified
+# candidates without scoring, verifying, or recommending; official-source
+# verification runs separately in Phase 2C (POST /api/verify). Session-only.
 
 @app.post("/api/discover")
 def discover(req: DiscoverRequest, request: Request, response: Response) -> dict:
