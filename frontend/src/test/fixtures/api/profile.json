@@ -1,0 +1,97 @@
+{
+  "session_id": "session-fixture",
+  "generation": 1,
+  "cv_used": false,
+  "analysis": {
+    "narrative_summary": "",
+    "user_evidence": [],
+    "goals": [
+      "Fully funded Master's in ML/AI"
+    ],
+    "constraints": [
+      {
+        "kind": "funding_requirement",
+        "value": "Fully funded",
+        "explicitly_stated": true
+      }
+    ],
+    "profile_gaps": [
+      {
+        "area": "publications",
+        "why_it_matters": "x",
+        "severity": "high"
+      }
+    ],
+    "profile_uncertainties": [],
+    "search_signals": {
+      "current_field": "Computer Science",
+      "target_field": "ML/AI",
+      "expected_graduation": "July/August 2027",
+      "target_degree": "Master's",
+      "funding_requirement": "Fully funded",
+      "geography": null,
+      "level_of_study_detail": "final year BSc",
+      "additional": {},
+      "objectives": [
+        {
+          "id": "o1",
+          "type": "scholarship",
+          "field": "ML/AI",
+          "level": null,
+          "compensation": "paid",
+          "schedule": "unknown",
+          "geography": null,
+          "horizon": "now",
+          "quote": "fully funded",
+          "source_fields": [
+            "immediate_priority"
+          ]
+        },
+        {
+          "id": "o2",
+          "type": "degree_program",
+          "field": "ML/AI",
+          "level": null,
+          "compensation": "paid",
+          "schedule": "unknown",
+          "geography": null,
+          "horizon": "now",
+          "quote": "Master",
+          "source_fields": [
+            "immediate_priority"
+          ]
+        }
+      ]
+    },
+    "profile_snapshot": "",
+    "strengths": [],
+    "technical_capabilities": [],
+    "academic_profile": {
+      "assessment": "",
+      "missing_information": [],
+      "basis": "fact"
+    },
+    "leadership_impact": {
+      "assessment": "",
+      "missing_information": [],
+      "basis": "fact"
+    },
+    "professional_readiness": {
+      "assessment": "",
+      "missing_information": [],
+      "basis": "fact"
+    },
+    "career_direction": {
+      "current_direction": "",
+      "target_direction": "",
+      "coherence": null,
+      "basis": "fact"
+    },
+    "competitive_strengths": [],
+    "gaps": [],
+    "preparation_priorities": [],
+    "provider": "fake",
+    "analyzed_at": "2026-01-01T00:00:00Z",
+    "immediate_priority": "A fully funded Master's in ML/AI"
+  }
+}

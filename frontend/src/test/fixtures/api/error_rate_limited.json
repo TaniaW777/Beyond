@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "You've reached the limit for this action. Please try again in 60 minutes.",
+    "retryable": true,
+    "detail": {
+      "limit": "session_create",
+      "scope": "ip"
+    }
+  }
+}

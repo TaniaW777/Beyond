@@ -1,0 +1,574 @@
+{
+  "ranking": [
+    {
+      "rank": 1,
+      "candidate_id": "c3",
+      "opportunity": "Fake Opp 2",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "funding_fit": "fully_funded_indicated",
+      "actionability_status": "actionable"
+    },
+    {
+      "rank": 2,
+      "candidate_id": "c2",
+      "opportunity": "Fake Opp 1",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "funding_fit": "fully_funded_indicated",
+      "actionability_status": "actionable"
+    },
+    {
+      "rank": 3,
+      "candidate_id": "c1",
+      "opportunity": "Fake Opp 0",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "funding_fit": "fully_funded_indicated",
+      "actionability_status": "actionable"
+    }
+  ],
+  "matches": [
+    {
+      "candidate_id": "c3",
+      "opportunity_name": "Fake Opp 2",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "requirement_matches": [
+        {
+          "category": "degree_level",
+          "requirement": "opportunity degree level not established",
+          "candidate_evidence": "Master's",
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile targets a degree but the opportunity's level is not verified",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "field",
+          "requirement": "no verified field claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity field not established by verification",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "funding",
+          "requirement": "fully funded",
+          "candidate_evidence": "funding required",
+          "opportunity_evidence": "fully funded",
+          "status": "supported",
+          "explanation": "verified evidence indicates full funding (coverage wording explicit)",
+          "evidence_ids": [
+            "ev0"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "deadline",
+          "requirement": "6 March 2027",
+          "candidate_evidence": null,
+          "opportunity_evidence": "6 March 2027",
+          "status": "supported",
+          "explanation": "verified deadline 2027-03-06 is ahead — actionable",
+          "evidence_ids": [
+            "ev1"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "citizenship_eligibility",
+          "requirement": "no eligibility claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity states no verified eligibility rule",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "graduation_timing",
+          "requirement": "no dated academic requirement",
+          "candidate_evidence": "July/August 2027",
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "academic_requirements",
+          "requirement": "BSc in a STEM field",
+          "candidate_evidence": null,
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "no academic background evidence in profile",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "language_requirements",
+          "requirement": "no language requirement claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "language requirements not established",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "research",
+          "requirement": "no research emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified research emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "professional_experience",
+          "requirement": "no experience requirement",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "no verified experience requirement",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "leadership_impact",
+          "requirement": "no leadership emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified leadership/impact emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "career_direction",
+          "requirement": "career direction not established",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile establishes no target direction",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "objective_alignment",
+          "requirement": "objective: scholarship",
+          "candidate_evidence": "scholarship goal",
+          "opportunity_evidence": null,
+          "status": "supported",
+          "explanation": "this is a scholarship, which matches your scholarship goal",
+          "evidence_ids": [
+            "o1"
+          ],
+          "confidence": "low"
+        }
+      ],
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "gaps": [],
+      "ranking_reasons": [
+        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "eligibility: potentially_eligible",
+        "funding: fully_funded_indicated",
+        "actionability: actionable",
+        "eligible on current evidence but important requirements remain unconfirmed",
+        "low evidence confidence — several dimensions unknown"
+      ],
+      "actionability_status": "actionable",
+      "funding_fit": "fully_funded_indicated",
+      "overall_status": "unverified",
+      "objective_ids": [
+        "o1"
+      ]
+    },
+    {
+      "candidate_id": "c2",
+      "opportunity_name": "Fake Opp 1",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "requirement_matches": [
+        {
+          "category": "degree_level",
+          "requirement": "opportunity degree level not established",
+          "candidate_evidence": "Master's",
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile targets a degree but the opportunity's level is not verified",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "field",
+          "requirement": "no verified field claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity field not established by verification",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "funding",
+          "requirement": "fully funded",
+          "candidate_evidence": "funding required",
+          "opportunity_evidence": "fully funded",
+          "status": "supported",
+          "explanation": "verified evidence indicates full funding (coverage wording explicit)",
+          "evidence_ids": [
+            "ev0"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "deadline",
+          "requirement": "6 March 2027",
+          "candidate_evidence": null,
+          "opportunity_evidence": "6 March 2027",
+          "status": "supported",
+          "explanation": "verified deadline 2027-03-06 is ahead — actionable",
+          "evidence_ids": [
+            "ev1"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "citizenship_eligibility",
+          "requirement": "no eligibility claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity states no verified eligibility rule",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "graduation_timing",
+          "requirement": "no dated academic requirement",
+          "candidate_evidence": "July/August 2027",
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "academic_requirements",
+          "requirement": "BSc in a STEM field",
+          "candidate_evidence": null,
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "no academic background evidence in profile",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "language_requirements",
+          "requirement": "no language requirement claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "language requirements not established",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "research",
+          "requirement": "no research emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified research emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "professional_experience",
+          "requirement": "no experience requirement",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "no verified experience requirement",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "leadership_impact",
+          "requirement": "no leadership emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified leadership/impact emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "career_direction",
+          "requirement": "career direction not established",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile establishes no target direction",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "objective_alignment",
+          "requirement": "objective: scholarship",
+          "candidate_evidence": "scholarship goal",
+          "opportunity_evidence": null,
+          "status": "supported",
+          "explanation": "this is a scholarship, which matches your scholarship goal",
+          "evidence_ids": [
+            "o1"
+          ],
+          "confidence": "low"
+        }
+      ],
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "gaps": [],
+      "ranking_reasons": [
+        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "eligibility: potentially_eligible",
+        "funding: fully_funded_indicated",
+        "actionability: actionable",
+        "eligible on current evidence but important requirements remain unconfirmed",
+        "low evidence confidence — several dimensions unknown"
+      ],
+      "actionability_status": "actionable",
+      "funding_fit": "fully_funded_indicated",
+      "overall_status": "unverified",
+      "objective_ids": [
+        "o1"
+      ]
+    },
+    {
+      "candidate_id": "c1",
+      "opportunity_name": "Fake Opp 0",
+      "eligibility_status": "potentially_eligible",
+      "compatibility_score": 100,
+      "confidence_score": 20,
+      "requirement_matches": [
+        {
+          "category": "degree_level",
+          "requirement": "opportunity degree level not established",
+          "candidate_evidence": "Master's",
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile targets a degree but the opportunity's level is not verified",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "field",
+          "requirement": "no verified field claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity field not established by verification",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "funding",
+          "requirement": "fully funded",
+          "candidate_evidence": "funding required",
+          "opportunity_evidence": "fully funded",
+          "status": "supported",
+          "explanation": "verified evidence indicates full funding (coverage wording explicit)",
+          "evidence_ids": [
+            "ev0"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "deadline",
+          "requirement": "6 March 2027",
+          "candidate_evidence": null,
+          "opportunity_evidence": "6 March 2027",
+          "status": "supported",
+          "explanation": "verified deadline 2027-03-06 is ahead — actionable",
+          "evidence_ids": [
+            "ev1"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "citizenship_eligibility",
+          "requirement": "no eligibility claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "opportunity states no verified eligibility rule",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "graduation_timing",
+          "requirement": "no dated academic requirement",
+          "candidate_evidence": "July/August 2027",
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "academic_requirements",
+          "requirement": "BSc in a STEM field",
+          "candidate_evidence": null,
+          "opportunity_evidence": "BSc in a STEM field",
+          "status": "unknown",
+          "explanation": "no academic background evidence in profile",
+          "evidence_ids": [
+            "ev2"
+          ],
+          "confidence": "low"
+        },
+        {
+          "category": "language_requirements",
+          "requirement": "no language requirement claim",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "language requirements not established",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "research",
+          "requirement": "no research emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified research emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "professional_experience",
+          "requirement": "no experience requirement",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "no verified experience requirement",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "leadership_impact",
+          "requirement": "no leadership emphasis detected",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "not_applicable",
+          "explanation": "opportunity carries no verified leadership/impact emphasis",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "career_direction",
+          "requirement": "career direction not established",
+          "candidate_evidence": null,
+          "opportunity_evidence": null,
+          "status": "unknown",
+          "explanation": "profile establishes no target direction",
+          "evidence_ids": [],
+          "confidence": "low"
+        },
+        {
+          "category": "objective_alignment",
+          "requirement": "objective: scholarship",
+          "candidate_evidence": "scholarship goal",
+          "opportunity_evidence": null,
+          "status": "supported",
+          "explanation": "this is a scholarship, which matches your scholarship goal",
+          "evidence_ids": [
+            "o1"
+          ],
+          "confidence": "low"
+        }
+      ],
+      "strengths": [
+        "funding: verified evidence indicates full funding (coverage wording explicit)",
+        "deadline: verified deadline 2027-03-06 is ahead — actionable",
+        "objective_alignment: this is a scholarship, which matches your scholarship goal"
+      ],
+      "risks": [],
+      "unknowns": [
+        "degree_level: profile targets a degree but the opportunity's level is not verified",
+        "field: opportunity field not established by verification",
+        "citizenship_eligibility: opportunity states no verified eligibility rule",
+        "graduation_timing: expected graduation July/August 2027 cannot be compared: opportunity carries no dated requirement",
+        "academic_requirements: no academic background evidence in profile",
+        "language_requirements: language requirements not established",
+        "career_direction: profile establishes no target direction"
+      ],
+      "gaps": [],
+      "ranking_reasons": [
+        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "eligibility: potentially_eligible",
+        "funding: fully_funded_indicated",
+        "actionability: actionable",
+        "eligible on current evidence but important requirements remain unconfirmed",
+        "low evidence confidence — several dimensions unknown"
+      ],
+      "actionability_status": "actionable",
+      "funding_fit": "fully_funded_indicated",
+      "overall_status": "unverified",
+      "objective_ids": [
+        "o1"
+      ]
+    }
+  ],
+  "note": "evidence-based fit estimates — NOT guaranteed eligibility; unknown/conflicting/stale information is preserved, never resolved"
+}

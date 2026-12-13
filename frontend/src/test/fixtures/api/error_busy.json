@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "busy",
+    "message": "Beyond is busy right now. Please try again in 15 seconds.",
+    "retryable": true,
+    "detail": {
+      "slot": "llm"
+    }
+  }
+}

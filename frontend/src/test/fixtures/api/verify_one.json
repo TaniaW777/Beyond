@@ -1,0 +1,121 @@
+{
+  "verified": {
+    "candidate": {
+      "name": "Fake Opp 0",
+      "organization": null,
+      "url": "https://org0.example.org/program",
+      "source": "live_search",
+      "discovered_via": "fake_search",
+      "raw_details": null,
+      "found_in_queries": [
+        "degree:assistantships",
+        "degree:funded",
+        "scholarship:funded",
+        "scholarship:merit"
+      ],
+      "candidate_id": "c1",
+      "opportunity_type": null,
+      "objective_ids": [
+        "o1",
+        "o2"
+      ],
+      "location_text": null,
+      "deadline_text": null,
+      "compensation_text": null,
+      "citations": [],
+      "excluded_reason": null
+    },
+    "source_url": "https://org0.example.org/program",
+    "source_kind": "unknown",
+    "claims": [
+      {
+        "field": "funding",
+        "value": "fully funded",
+        "status": "unverified",
+        "source_url": "https://aims.ac.za/programmes",
+        "quote": "fully funded programme covering tuition, accommodation and travel",
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "category": "funding",
+        "qualifiers": [],
+        "evidence_ids": [
+          "ev0"
+        ],
+        "note": "[funding scope: fully_funded_indicated]"
+      },
+      {
+        "field": "deadline",
+        "value": "6 March 2027",
+        "status": "unverified",
+        "source_url": "https://aims.ac.za/programmes",
+        "quote": "Applications close 6 March 2027",
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "category": "deadline",
+        "qualifiers": [],
+        "evidence_ids": [
+          "ev1"
+        ],
+        "note": null
+      },
+      {
+        "field": "academic_requirements",
+        "value": "BSc in a STEM field",
+        "status": "unverified",
+        "source_url": "https://aims.ac.za/programmes",
+        "quote": "Applicants must hold a BSc in a STEM field",
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "category": "academic_requirements",
+        "qualifiers": [],
+        "evidence_ids": [
+          "ev2"
+        ],
+        "note": null
+      }
+    ],
+    "fetch_status": 200,
+    "verified_at": "2026-01-01T00:00:00Z",
+    "candidate_id": "c1",
+    "source_classification": "unknown",
+    "evidence": [
+      {
+        "id": "ev0",
+        "source_url": "https://aims.ac.za/programmes",
+        "source_type": "unknown",
+        "snippet": "fully funded programme covering tuition, accommodation and travel",
+        "category": "funding",
+        "evidence_date": null,
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "provenance": "source_fetch+grounded_extraction"
+      },
+      {
+        "id": "ev1",
+        "source_url": "https://aims.ac.za/programmes",
+        "source_type": "unknown",
+        "snippet": "Applications close 6 March 2027",
+        "category": "deadline",
+        "evidence_date": null,
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "provenance": "source_fetch+grounded_extraction"
+      },
+      {
+        "id": "ev2",
+        "source_url": "https://aims.ac.za/programmes",
+        "source_type": "unknown",
+        "snippet": "Applicants must hold a BSc in a STEM field",
+        "category": "academic_requirements",
+        "evidence_date": null,
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "provenance": "source_fetch+grounded_extraction"
+      }
+    ],
+    "unresolved": [
+      "eligibility",
+      "application_url",
+      "program_identity"
+    ],
+    "conflicts": [],
+    "stale_claims": [],
+    "resolution_note": "discovered URL classified UNKNOWN (domain rules inconclusive); claims from this source remain UNVERIFIED unless corroborated.",
+    "overall_status": "unverified"
+  },
+  "cached": false
+}
