@@ -6,15 +6,47 @@ status; nothing is ever a bare "fact".
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# --- Phase 2B B1: profile input normalization and caps (spec §4.3) ------------
+
+_NEWLINE_RUNS = re.compile(r"\n{3,}")
+_WORD = re.compile(r"[^\W\d_]{2,}")
+
+
+def normalize_text(value: str) -> Optional[str]:
+    """Strip; remove control characters except newline and tab; collapse 3 or
+    more newlines into 2; an empty result becomes None."""
+    cleaned = "".join(ch for ch in value
+                      if ch in "\n\t" or unicodedata.category(ch) != "Cc")
+    cleaned = _NEWLINE_RUNS.sub("\n\n", cleaned.strip())
+    return cleaned or None
+
+
+# Caps for the fields the UI sends follow §4.1; every other ProfileInput field
+# gets the generic caps, which keep oversized requests away from the LLM.
+PROFILE_STRING_CAPS = {"personal_story_background": 6_000, "immediate_priority": 500}
+PROFILE_ITEM_CAPS = {"career_goals": 2_000}
+PROFILE_STRING_CAP = 2_000
+PROFILE_LIST_MAX_ITEMS = 20
+PROFILE_ITEM_CAP = 500
+
+
+def is_valid_priority(value: str) -> bool:
+    """immediate_priority rule (§4.2): at least 10 characters and at least 2
+    words of 2+ letters."""
+    return len(value) >= 10 and len(_WORD.findall(value)) >= 2
 
 
 # --- verification -----------------------------------------------------------
@@ -107,11 +139,20 @@ class OpportunityCandidate(BaseModel):
     name: str
     organization: Optional[str] = None
     url: Optional[str] = None
-    source: str = "live_search"      # "live_search" | "user_provided" | "registry_booster"
+    source: str = "live_search"      # live_search | user_provided | curated_source (registry_booster reserved, no producer)
     discovered_via: str = ""         # provider/model that found it
     raw_details: Optional[str] = None
     found_in_queries: list[str] = Field(default_factory=list)  # Phase 2B: query themes that surfaced this candidate
     candidate_id: Optional[str] = None   # Phase 2C: stable session-scoped id (never persisted)
+    # DQ4: unverified extraction hints. Verification stays the only authority;
+    # none of these fields is ever presented as a verified claim.
+    opportunity_type: Optional[str] = None
+    objective_ids: list[str] = Field(default_factory=list)
+    location_text: Optional[str] = None
+    deadline_text: Optional[str] = None
+    compensation_text: Optional[str] = None
+    citations: list[str] = Field(default_factory=list)   # citation markers, never a source URL
+    excluded_reason: Optional[str] = None   # DQ8 diagnostics: "wrong_type" (no UI exposure)
 
 
 class VerifiedOpportunity(BaseModel):
@@ -213,6 +254,23 @@ class ProfileUncertainty(BaseModel):
     how_to_resolve: str
 
 
+class Objective(BaseModel):
+    """A distinct opportunity type or educational/career objective sought by the user.
+
+    Extracted from the 4 profile fields, validated against original text.
+    """
+    id: str = "o1"
+    type: str = "other"  # internship | job | part_time_job | scholarship | fellowship | degree_program | research_position | training | competition | other
+    field: Optional[str] = None
+    level: Optional[str] = None
+    compensation: str = "unknown"  # paid | unpaid | any | unknown
+    schedule: str = "unknown"      # full_time | part_time | unknown
+    geography: Optional[str] = None
+    horizon: str = "now"           # now | later
+    quote: str = ""
+    source_fields: list[str] = Field(default_factory=list)
+
+
 class SearchSignals(BaseModel):
     """Structured signals that will later drive what the Eyes search for.
     None means 'not establishable from the profile' — never guess."""
@@ -224,6 +282,7 @@ class SearchSignals(BaseModel):
     geography: Optional[str] = None
     level_of_study_detail: Optional[str] = None
     additional: dict[str, str] = Field(default_factory=dict)
+    objectives: list[Objective] = Field(default_factory=list)
 
 
 class ProfileAnalysis(BaseModel):
@@ -248,6 +307,8 @@ class ProfileAnalysis(BaseModel):
     preparation_priorities: list["PreparationPriority"] = Field(default_factory=list)  # J
     provider: str = ""               # which LLM produced this (provenance)
     analyzed_at: Optional[datetime] = None
+    # B1 (§4.2): copied from the request after the LLM call, never from the model
+    immediate_priority: Optional[str] = None
 
 
 # --- Phase 2A input contract ------------------------------------------------
@@ -279,9 +340,48 @@ class ProfileInput(BaseModel):
     preferred_study_locations: list[str] = Field(default_factory=list)
     funding_requirements: Optional[str] = None
     other_constraints: list[str] = Field(default_factory=list)
+    # B1 (§4.2): the user's current objective, in their own words. Required by
+    # the frontend only; the server accepts profiles without it.
+    immediate_priority: Optional[str] = Field(None, max_length=500)
     # narrative
     personal_story_background: Optional[str] = None
     additional_evidence: list[str] = Field(default_factory=list)
+
+    # --- B1 normalization and caps (§4.1, §4.3) ---------------------------------
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _normalize(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return normalize_text(value)
+        if isinstance(value, list):
+            items = [normalize_text(v) if isinstance(v, str) else v for v in value]
+            return [v for v in items if v is not None]
+        return value
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _cap(cls, value: Any, info: ValidationInfo) -> Any:
+        name = info.field_name
+        if isinstance(value, str):
+            cap = PROFILE_STRING_CAPS.get(name, PROFILE_STRING_CAP)
+            if len(value) > cap:
+                raise ValueError(f"must be at most {cap} characters")
+            if name == "immediate_priority" and not is_valid_priority(value):
+                raise ValueError("must be at least 10 characters and contain at "
+                                 "least 2 words")
+        elif isinstance(value, list):
+            if len(value) > PROFILE_LIST_MAX_ITEMS:
+                raise ValueError(f"must have at most {PROFILE_LIST_MAX_ITEMS} items")
+            cap = PROFILE_ITEM_CAPS.get(name, PROFILE_ITEM_CAP)
+            if any(isinstance(v, str) and len(v) > cap for v in value):
+                raise ValueError(f"each item must be at most {cap} characters")
+        return value
+
+    def is_empty(self) -> bool:
+        """Server minimum rule (§4.3): nothing at all to analyze. (A stored CV
+        would also count; CV upload is deferred, D2.)"""
+        return all(v in (None, "", [], {}) for v in self.model_dump().values())
 
     def to_prompt_text(self) -> str:
         """Serialize for the LLM with field names preserved (evidence references
@@ -360,11 +460,17 @@ class SearchIntent(BaseModel):
     eligibility_signals: list[str] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)        # values only
     signals_to_explore: list[str] = Field(default_factory=list)  # gaps worth exploring
+    objectives: list[Objective] = Field(default_factory=list)
+    unsearched_objectives: list[Objective] = Field(default_factory=list)
 
     @classmethod
     def from_analysis(cls, analysis: "ProfileAnalysis") -> "SearchIntent":
         sig = analysis.search_signals
-        goal = analysis.goals[0] if analysis.goals else None
+        searchable = [o for o in sig.objectives if o.horizon == "now"]
+        unsearched = [o for o in sig.objectives if o.horizon != "now"]
+        # B1 (§4.2): the user's immediate priority leads; the stated goals and
+        # the degree/field fallback are unchanged behind it
+        goal = analysis.immediate_priority or (analysis.goals[0] if analysis.goals else None)
         if goal is None and (sig.target_degree or sig.target_field):
             goal = " ".join(filter(None, [sig.target_degree, sig.target_field])) + " opportunities"
         # split compound target fields ("ML/AI" -> ["ML/AI", "ML", "AI"]) and dedupe
@@ -388,6 +494,8 @@ class SearchIntent(BaseModel):
             constraints=constraints[:5],
             signals_to_explore=[g.area for g in analysis.profile_gaps
                                 if g.severity != "low"][:3],
+            objectives=searchable,
+            unsearched_objectives=unsearched,
         )
 
 
@@ -401,6 +509,8 @@ class DiscoveryStatus(str, Enum):
     # fallback-discovery states (primary failed, curated source answered)
     FALLBACK_SUCCESS = "fallback_success"
     PRIMARY_FAILED_FALLBACK_FAILED = "primary_failed_fallback_failed"
+    # Phase 2B S2: a planned search couldn't get the shared search slot in time
+    SEARCH_BUSY = "search_busy"
 
 
 # --- Phase 2D: matching / compatibility / ranking contracts -------------------
@@ -466,6 +576,7 @@ class OpportunityMatch(BaseModel):
     actionability_status: ActionabilityStatus
     funding_fit: FundingFit = FundingFit.UNKNOWN
     overall_status: Optional[str] = None            # carried from Phase 2C verification
+    objective_ids: list[str] = Field(default_factory=list)
 
 
 # --- Phase 2E: Opportunity Report contracts -----------------------------------
@@ -515,6 +626,10 @@ class ReportEntry(BaseModel):
     strategy: ReportStrategy = Field(default_factory=ReportStrategy)
     evidence_ids: list[str] = Field(default_factory=list)
     epistemic_notes: list[str] = Field(default_factory=list)
+    objective_ids: list[str] = Field(default_factory=list)
+    origin: Optional[str] = None
+    query_themes: list[str] = Field(default_factory=list)
+    query_indices: list[int] = Field(default_factory=list)
 
 
 class ReportOverview(BaseModel):
@@ -527,6 +642,14 @@ class ReportOverview(BaseModel):
     scores_disclaimer: str = ("Fit scores are evidence-based estimates, not "
                               "guarantees of eligibility or admission.")
     limitations: list[str] = Field(default_factory=list)
+    discovery_metadata_available: bool = False
+    discovery_status: Optional[str] = None
+    discovery_complete: Optional[bool] = None
+    fallback_used: Optional[bool] = None
+    failed_query_indices: Optional[list[int]] = None
+    failed_query_categories: Optional[list[str]] = None
+    unresolved_objective_ids: Optional[list[str]] = None
+    excluded_wrong_type: Optional[int] = None
 
 
 class OpportunityReport(BaseModel):
