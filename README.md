@@ -128,13 +128,12 @@ flowchart TD
 
 ### 01 — Strategic Profile Analysis
 
-The student can provide information such as:
+In v1, the student provides up to four profile text inputs (CV upload and parsing are deferred for v1):
 
-- CV
-- Personal story
-- Primary field
-- Career goals
-- Immediate priorities
+- Personal story (`Tell Us Your Story`)
+- Primary field (`Primary Field of Interest`)
+- Career goals (`Career Goals`)
+- Immediate priorities (`Your Immediate Priority`, required)
 
 Beyond converts that information into a structured strategic profile rather than a generic summary.
 
@@ -142,7 +141,7 @@ Beyond converts that information into a structured strategic profile rather than
 
 Beyond searches for opportunities relevant to the student's actual profile.
 
-Each candidate is intended to carry:
+Each candidate carries:
 
 - Opportunity name
 - Organization
@@ -153,11 +152,11 @@ Each candidate is intended to carry:
 - Source type
 - Discovery status
 
-Candidates remain explicitly **unverified** until the verification stage.
+Candidates remain explicitly **unverified** until the verification stage (`POST /api/verify`).
 
 ### 03 — Strategic Action Plan
 
-The final system is intended to move beyond recommendations and identify:
+Beyond pairs verification, deterministic fit matching, and reporting with a practical action plan identifying:
 
 - Preparation gaps
 - Quick wins
@@ -168,45 +167,31 @@ The final system is intended to move beyond recommendations and identify:
 - Short- and medium-term actions
 - A practical roadmap
 
+*(Weekly Mission generation on `/mission` is deferred in v1 and renders an explicit "not available" guidance panel.)*
+
 ### 04 — Strategic Advisor
 
-A contextual advisor will use the student's current session data, opportunity findings, and action plan to help answer strategic questions and decide what to do next.
+A grounded contextual advisor uses the student's current session data, verified opportunity findings, report, and action plan to help answer strategic questions and decide what to do next *(real Groq wording still awaits live `DQ9` validation)*.
 
 ---
 
 ## Current development state
 
-Beyond is being developed incrementally rather than as a single large build.
+Beyond has completed local full-stack v1 feature integration, reliability hardening, and contract alignment, while final visual sign-off, live-provider validation, and production deployment remain pending.
 
-### Completed
+### Implemented & tested locally (with fakes/mocks)
 
-- Backend architecture and provider abstractions
-- Anonymous, session-only data handling
-- LLM provider fallback chain
-- Structured profile-analysis contract
-- Strategic Profile Analysis endpoint
-- Profile analysis validation and recovery
-- Groq Browser Search integration
-- Opportunity-discovery abstractions
-- Provenance-aware candidate opportunity schema
-- Mocked test coverage for the completed stages
+- **Phases 1–2G backend pipeline:** Configuration, Groq LLM chain, Strategic Profile Analysis (`2A`), Search Intent & Opportunity Discovery (`2B`), Official-Source Verification (`2C`), Deterministic Matching & Ranking (`2D`), Opportunity Report (`2E`), Strategic Action Plan (`2F`), and Grounded Strategic Advisor Chat (`2G`)
+- **Security & reliability (`S1`–`S2`, `M2`, `M3`):** SSRF-safe HTTP fetching (`dnspython`), always-on rolling-window rate limits, concurrency slots, 200K shared search token budget, unified `{"error": ...}` envelope, `11`-type `ObjectiveType` & `ClaimCategory` alignment, employment/internship funding exclusion, normalized confidence scoring (`TOTAL_WEIGHT = 105`), and `195 s` client timeouts for long Groq calls
+- **Session lifecycle & UI (`S3`, `R1`–`R4`, `DQ1`–`DQ8`, `M3`):** In-memory rolling 1 h TTL sessions, reload recovery, rerun snapshots, self-hosted fonts, bound landing page + 12 application screens (`/` through `/recover`), and interactive `#opportunities` landing-page exploration filters over illustrative example cards (`live opportunity discovery remains session-only via /start`)
+- **Automated local suites:** `992` backend Pytest tests and `237` frontend Vitest tests passing with simulated providers (no live Groq credits consumed)
 
-### Current phase
+### Remaining before public release (not yet verified)
 
-**Phase 2B — Search Intent + Opportunity Discovery**
-
-The current focus is to connect the structured profile analysis to real, profile-specific opportunity discovery.
-
-The phase deliberately stops before:
-
-- opportunity verification
-- deadline extraction
-- funding verification
-- eligibility verification
-- opportunity matching
-- final recommendations
-
-Those are separate stages.
+- **User visual & wording sign-off (`S4-6`):** Final review of Screens `01–12` copy/layout gallery
+- **Live-provider validation (`DQ9`):** Real Groq inference, `browser_search` quota/latency behavior, and live advisor output (`BLOCKED` on user authorization and `GROQ_API_KEY`)
+- **Linux DNS smoke test (`S5-2`):** Running `S1` `dnspython` resolver checks on a Linux environment (tested on Windows only so far)
+- **Production deployment (`S5-3`–`S5-5`):** Single-worker (`--workers 1`) hosting behind HTTPS reverse proxy with `TRUSTED_PROXY_HOPS` and live post-deploy checks
 
 ---
 
@@ -217,22 +202,22 @@ Beyond uses a provider abstraction so the product is not tightly coupled to a si
 ### Inference
 
 ```text
-Groq — openai/gpt-oss-120b
+Groq — openai/gpt-oss-120b   (wired)
           │
           ▼
-Groq — openai/gpt-oss-20b
+Groq — openai/gpt-oss-20b    (wired)
           │
           ▼
-Groq — qwen/qwen3.8-27b
+Groq — qwen/qwen3.8-27b      (wired)
           │
           ▼
-Cloudflare Workers AI
+Cloudflare Workers AI        (deferred / unwired placeholder)
           │
           ▼
-OpenRouter :free models
+OpenRouter :free models      (deferred / unwired placeholder)
 ```
 
-The chain is designed around the project's **$0 development constraint** and graceful degradation.
+Only `groq:*` entries are wired in v1; adding `Cloudflare Workers AI` or `OpenRouter` entries to `LLM_CHAIN` fails fast at startup until those providers are implemented. The chain is designed around the project's **$0 development constraint** and graceful degradation.
 
 ### Web discovery
 
@@ -297,14 +282,15 @@ Student information is intended to remain available only for the active session 
 
 | Layer | Technology |
 |---|---|
-| Backend | Python, FastAPI |
-| LLM inference | Groq + provider abstraction |
-| Web discovery | Groq Browser Search |
-| Validation | Pydantic / structured schemas |
-| Testing | Pytest |
-| Frontend | Browser-based web interface |
-| Data persistence | None for student profiles in v1 |
-| Deployment goal | Free-tier infrastructure |
+| Backend | Python 3.13, FastAPI 0.142, Uvicorn (`--workers 1`) |
+| LLM inference | Groq + provider abstraction (`LLMChain`) |
+| Web discovery | Groq Browser Search + OFY curated fallback |
+| Web safety / HTTP | `httpx` + `dnspython` (S1 SSRF protection) |
+| Validation | Pydantic v2 structured schemas |
+| Testing | Pytest (backend) · Vitest + Testing Library (frontend) |
+| Frontend | React 19, TypeScript, Tailwind CSS 4, Vite 8 |
+| Data persistence | Session-only in-memory storage (rolling 1 h TTL, max 500 sessions; no persistent student profiles in v1) |
+| Deployment goal | Free-tier / single-worker infrastructure behind HTTPS reverse proxy |
 | Development constraint | $0 / no paid APIs / no required local model |
 
 Beyond is intended to work from a browser. Students should not need to install Ollama or download an AI model locally.
@@ -357,7 +343,7 @@ When a limit applies, the response carries a `Retry-After` header in seconds:
 | `503` `server_at_capacity` | The session cap was reached (`detail.resource: "sessions"`), or too many clients are being tracked (`"rate_limit_tracking"`). |
 | `200` with status `search_busy` | Discovery couldn't get the search slot. Curated leads are still returned, labeled as curated. |
 
-These newer errors use the shape `{"error": {"code", "message", "retryable", "detail"}}`. Older errors still use `{"detail": ...}` until they are converted, so clients must accept both.
+All API errors—including rate limits, slot contention, validation errors (`422`), and HTTP `404`/`405` responses—use the canonical envelope `{"error": {"code", "message", "retryable", "detail"}}`, with a `Retry-After` header when a wait time applies.
 
 `GET /health` is outside every limit. `GET /api/status` reports the configured limits under `rate_limits`.
 
@@ -412,27 +398,61 @@ Beyond/
 ├── backend/
 │   ├── app/
 │   │   ├── config.py
+│   │   ├── errors.py
+│   │   ├── limits.py
+│   │   ├── main.py
 │   │   ├── schemas.py
 │   │   ├── sessions.py
-│   │   ├── main.py
-│   │   ├── llm/
+│   │   ├── advisor/
+│   │   ├── analysis/
 │   │   ├── discovery/
-│   │   ├── verification/
-│   │   └── matching/
-│   └── tests/
+│   │   ├── llm/
+│   │   ├── matching/
+│   │   ├── net/
+│   │   ├── planning/
+│   │   ├── reporting/
+│   │   └── verification/
+│   ├── tests/
+│   ├── tools/
+│   │   └── dq9_report.py
+│   ├── constraints.txt
+│   ├── pytest.ini
+│   ├── requirements-dev.txt
+│   └── requirements.txt
 │
 ├── frontend/
-│   └── index.html
+│   ├── index.html
+│   ├── public/
+│   │   └── fonts/
+│   ├── scripts/
+│   │   └── check-cursor.mjs
+│   └── src/
+│       ├── App.tsx
+│       ├── LandingPage.tsx
+│       ├── api/
+│       ├── forms/
+│       ├── screens/
+│       ├── session/
+│       ├── test/
+│       └── ui/
 │
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── icons/
+│   ├── DISCOVERY_IMPROVEMENT_PLAN.md
+│   ├── EXECUTION_LOG.md
+│   ├── EXECUTION_PLAN.md
+│   ├── GIT_RECOVERY_PLAN.md
+│   ├── PROJECT_ROADMAP.md
+│   ├── PROJECT_STATUS.md
+│   ├── RELEASE_READINESS.md
+│   └── investigations/
 │
 ├── phase0.5/
 │   └── model_tests.py
 │
 ├── .env.example
 ├── .gitignore
+├── CLAUDE.md
 ├── PROGRESS.md
 └── README.md
 ```
@@ -442,34 +462,34 @@ Beyond/
 ## Roadmap
 
 ```text
-Phase 1
-Foundation
+Phase 1: Foundation (config, sessions, S1/S2 limits & safety)
    │
    ▼
-Phase 2A
-Strategic Profile Analysis
+Phase 2A: Strategic Profile Analysis
    │
    ▼
-Phase 2B
-Search Intent + Discovery
+Phase 2B: Search Intent + Discovery
    │
    ▼
-Phase 2C
-Opportunity Verification
+Phase 2C: Opportunity Verification
    │
    ▼
-Phase 2D
-Opportunity Matching + Ranking
+Phase 2D: Opportunity Matching + Ranking
    │
    ▼
-Phase 2E
-Action Plan + Advisor + UI
+Phase 2E: Opportunity Report
    │
    ▼
-v1
+Phase 2F: Strategic Action Plan
+   │
+   ▼
+Phase 2G: Strategic Advisor + Frontend UI (Screens 01–12 & Landing)
+   │
+   ▼
+v1 Release Gates (S4-6 visual review, DQ9 live Groq, S5-2 Linux DNS, S5-3..S5-5 deploy)
 ```
 
-The architecture is intentionally staged so that discovery, verification, matching, and advice can be tested independently.
+For current milestone status (`M1–M6`) and release blockers, see [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) and [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). The architecture is intentionally staged so that discovery, verification, matching, reporting, planning, and advice can be tested independently.
 
 ---
 

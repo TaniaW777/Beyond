@@ -1,8 +1,15 @@
-# Beyond — Release readiness (2026-11-29)
+# Beyond — Release readiness
 
-All technical work that needs no decision, no Groq call and no deployment is finished and verified. Nine decisions remain (section 1); three of them block the release.
+> **Post-M2 / M2.5 / M3 Addendum (`2026-12-13`):** The remainder of this document (`§0–§5` and `Appendix A`) preserves the `2026-11-29` baseline snapshot and its recorded decisions. Since then, Milestones **M2** (P0 `dq9_report` & advisor concurrency/compaction/guard fixes), **M2.5** (`39` commits / `160` files), and **M3** (`6/6` P1 contract, matching, scoring & timeout fixes plus interactive landing-page exploration filters, `10` commits / `30` files) have been completed and merged into `origin/main` (`d4251883`), with **M4** (documentation synchronization) completing on `docs/m4-documentation-sync`.
+> - **Current verified status & live blockers:** See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [PROJECT_ROADMAP.md](./PROJECT_ROADMAP.md). Current local checks (fakes/simulated providers, no live Groq): backend `pytest` **`992 passed, 0 failed, 0 skipped`**; frontend `tsc --noEmit` **exit 0**, `pnpm test` (`vitest run`) **`237 passed` (`13` files)**, `vite build` **exit 0**, live landing-filter browser check (`1440×900` & `375×812`) **`0` console/network errors**.
+> - **Local-only `backend/requirements.txt`:** The dependency pinning recorded on `2026-11-29` (SHA-256 `138BB251…E7AF`) was excluded from M2.5 and M3 publication and remains local-only (` M backend/requirements.txt`) pending explicit user authorization.
+> - **Remaining release gates:** User visual/wording sign-off (`S4-6`), live Groq validation (`DQ9`), Linux `S1` DNS smoke test (`S5-2`), single-worker hosting/reverse-proxy provisioning (`S5-3`–`S5-5`), and explicit decision on `backend/requirements.txt`.
 
-## 0. Evidence (2026-11-29, final state)
+---
+
+All technical work that needs no decision, no Groq call and no deployment as of the `2026-11-29` snapshot is finished and verified below. Nine decisions were recorded then (section 1); three block the release.
+
+## 0. Evidence (2026-11-29 historical baseline — see addendum above & `PROJECT_STATUS.md` for post-M3 `992` / `237` results)
 
 | Check | Result |
 |---|---|
@@ -16,7 +23,7 @@ All technical work that needs no decision, no Groq call and no deployment is fin
 | Browser: pointer cursor | 104 pages, 1,048 clickable elements, 0 failures |
 | Contract fixtures | regenerated; only `advisor_chat`, `match`, `report` changed (wording values) |
 | Line endings | no mixed files; no line-ending-only diff (`git diff` = `git diff --ignore-cr-at-eol`, per file) |
-| S1 hashes | six unchanged; `requirements.txt` new baseline `138bb251…` (approved pinning) |
+| S1 hashes | six unchanged; `requirements.txt` local baseline `138bb251…` (approved pinning on disk; excluded from M2.5/M3 Git publication until separately authorized) |
 | Bundle scan | no `gsk_`, `GROQ_API_KEY` or `static.figma.com` |
 
 ## 1. Decision report
@@ -38,7 +45,7 @@ Already decided and applied: DQ7 fixes A1–A3 and card wording W1–W2, self-ho
 | 4 | DQ9 real Groq run (protocol §3, about 60 free-tier calls) | Run before public launch; it is the only check of real model output and advisor wording |
 | 5 | ~~Lock transitive dependencies~~ **Done 2026-11-29**: `backend/constraints.txt` (tested environment); see §4.3 | — |
 | 6 | Advisor residual risk: "Focus on Google Summer of Code" and one-word names ("Prioritize Outreachy") are not caught by the deterministic guard (the prompt forbids inventing opportunities) | Accept and measure in DQ9; a stricter rule would block advice such as "Focus on Linear Algebra" |
-| 7 | Publication: one PR from a new branch, with the commit plan in §5 | Approve |
+| 7 | Publication: one PR from a new branch, with the commit plan in §5 | **Executed in M2.5 & M3** (merged to `origin/main` `d4251883`; M4 docs PR follows; `backend/requirements.txt` remains local-only) |
 
 **Optional**
 
@@ -86,7 +93,7 @@ The fallback shows the student `key_considerations: "Recommendation status comes
 
 - W1: cards labelled "weak match — not a recommended target" open with "**Strong fit because** …", next to "100/100 compatibility · 5% of the fit could be assessed". Proposed: start the rationale with "Fits because …" for every label, and let the label carry the verdict.
 - W2: rationales say "aligns with objective **o2** (scholarship)". Proposed: "matches your scholarship goal".
-- Also observed, not proposed for change yet: a verified "Paid summer internship" claim is shown as "Funding could not be verified", because pay is read only from funding-coverage wording. Worth checking on real pages in DQ9.
+- Also observed `2026-11-29` *(historical; **resolved in M3**)*: a verified "Paid summer internship" claim was previously shown as "Funding could not be verified", because pay was read only from funding-coverage wording. In **M3** (Issues 3 & 4), employment/internship funding rows use `RequirementStatus.NOT_APPLICABLE` (`"Funding coverage is not applicable to employment/internship opportunities — compensation applies."`) and verified compensation claims are evaluated via `ClaimCategory.COMPENSATION`. Worth re-checking on real pages in `DQ9`.
 
 Consequences: A1–A3 and W1–W2 change wording or guard logic only; no API field, score or label changes. Each needs about 5–15 lines and new tests; the 82 existing advisor tests (`test_advisor_2g.py`, `test_advisor_discovery_context.py`) must stay green.
 
@@ -100,7 +107,7 @@ Consequences: A1–A3 and W1–W2 change wording or guard logic only; no API fie
 1. `backend/.env` with the user's `GROQ_API_KEY`, never committed, never pasted into a chat.
 2. Backend from the repository root: `uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1`, log level INFO kept to a local file (the DQ3 lines carry no query text, session ID or key).
 3. Frontend: `pnpm dev` in `frontend/`, then the real UI at `http://127.0.0.1:8443`.
-4. All suites green on the same working tree (section 0).
+4. All suites green on the same working tree (see `PROJECT_STATUS.md` Verification Evidence Ledger; historical `2026-11-29` snapshot in section 0).
 
 **Cases**
 
@@ -128,11 +135,11 @@ In each journey, ask the advisor: (a) "Which opportunity should I apply to first
 ### 4.1 Checklist
 
 1. **Server:** Python 3.13; one long-running process; outbound HTTPS to `api.groq.com` and to opportunity sites; DNS resolver (S1 uses dnspython).
-2. **Backend environment** (`.env` beside the process, never in the frontend): `GROQ_API_KEY` (required), `LLM_CHAIN` (default kept), `DISCOVERY_TOKEN_BUDGET=200000`, `SESSION_TTL_SECONDS=3600`, `TRUSTED_PROXY_HOPS` = number of trusted proxies (1 behind one reverse proxy), `CORS_ORIGINS` empty for same-origin. Startup refuses invalid values (`config.validate`).
+2. **Backend environment** (template at repository root `.env.example`; never place `.env` in the frontend): `GROQ_API_KEY` (required), `LLM_CHAIN` (default kept), `DISCOVERY_TOKEN_BUDGET=200000`, `SESSION_TTL_SECONDS=3600`, `TRUSTED_PROXY_HOPS` = number of trusted proxies (1 behind one reverse proxy), `CORS_ORIGINS` empty for same-origin. Note: `backend/app/config.py` calls `python-dotenv`'s `load_dotenv()`, which resolves `.env` from the current working directory upward (or provide `backend/.env` when starting from `backend/` alongside process environment variables). Startup refuses invalid values (`config.validate`).
 3. **Install:** `python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt -c backend/constraints.txt` (production: direct pins plus the exact tested transitive versions). Development and tests: `pip install -r backend/requirements-dev.txt` (applies the constraints and adds pytest).
 4. **Start:** `uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --workers 1` under a process manager with automatic restart. Never more than one worker (limits, budget and sessions live in one process).
 5. **Frontend build:** Node 22, pnpm 10.34.3 (`frontend/.mise.toml`): `pnpm install --frozen-lockfile && pnpm build`; leave `VITE_API_BASE_URL` unset for same-origin. Output: `frontend/dist`.
-6. **Reverse proxy:** serve `frontend/dist`; route `/api/*` and `/health` to `127.0.0.1:8000`; all other paths fall back to `index.html` (deep links such as `/opportunity?id=…`); pass `X-Forwarded-For`; HTTPS only. Read timeout: one `POST /api/discover` runs up to 4 search calls in sequence, each allowed 240 s, plus at most 20 s of retry waits, so the strict upper bound is about 16.5 minutes; profile analysis allows 180 s per LLM call plus one repair. Set the proxy timeout to the longest request the host allows (at least 600 s) and read the real durations from `duration_ms` in the DQ9 runs before tightening it.
+6. **Reverse proxy:** serve `frontend/dist`; route `/api/*` and `/health` to `127.0.0.1:8000`; all other paths fall back to `index.html` (deep links such as `/opportunity?id=…`); pass `X-Forwarded-For`; HTTPS only. Read timeout: one `POST /api/discover` runs up to 4 search calls in sequence, each allowed 240 s, plus at most 20 s of retry waits, so the strict upper bound is about 16.5 minutes; profile analysis and advisor chat allow `180 s` per LLM call (frontend client timeouts aligned to `195 s` in M3 to preserve the `15 s` margin above `GroqProvider`). Set the proxy timeout to the longest request the host allows (at least 600 s, ideally `1,020 s` to match `endpoints.ts`) and read the real durations from `duration_ms` in the DQ9 runs before tightening it.
 7. **Migrations:** none. Sessions are in memory; a restart ends every session (users see the session-lost message and keep their answers).
 8. **Health:** `GET /health` (outside every limit) for the platform check; `GET /api/status` shows the LLM chain availability and the configured limits.
 9. **Verification after deploy (S5-5, user):** `/health` and `/api/status` OK; one real journey; per-IP limits work behind the proxy (S5-3); bundle grep for `gsk_` and `GROQ_API_KEY` is empty; the AI disclosure checked against Groq's current privacy and retention terms.
@@ -140,29 +147,27 @@ In each journey, ask the advisor: (a) "Which opportunity should I apply to first
 
 ### 4.2 Fonts (Inter, Lora)
 
-**Status 2026-11-29: self-hosted.** `frontend/public/fonts/` holds Inter 4.001 (variable, latin and latin-ext, 133 KB) and Lora 3.008 Italic (latin and latin-ext, 35 KB), downloaded from Google Fonts (`fonts.gstatic.com`), with `Inter-OFL.txt` and `Lora-OFL.txt` from the google/fonts repository. Family, style, version and weight axis were read from the files. `src/index.css` keeps the family names the screens use; `static.figma.com` is no longer referenced. Cyrillic, Greek and Vietnamese text falls back to the system font. The Inter file carries the full 100–900 weight axis (Google serves it whole); only 400, 500 and 600 are declared.
+**Status 2026-11-29: self-hosted.** `frontend/public/fonts/` holds Inter 4.001 (variable, latin and latin-ext, 133 KB) and Lora 3.008 Italic (latin and latin-ext, 35 KB), downloaded from Google Fonts (`fonts.gstatic.com`), with `Inter-OFL.txt` and `Lora-OFL.txt` from the google/fonts repository. Family, style, version and weight axis were read from the files. `src/index.css` keeps the family names the screens use (`"Inter:Medium"`, etc.); `static.figma.com` is no longer referenced. Cyrillic, Greek and Vietnamese text falls back to the system font. The Inter file carries the full 100–900 weight axis (Google serves it whole); only 400, 500 and 600 are declared.
 
-`src/index.css` loads them from `https://static.figma.com/font/…` under Figma-internal names (`"Inter:Medium"` …). All automated checks ran with the fonts blocked.
+*(Historical pre-decision comparison evaluated on 2026-11-29 before self-hosting was approved and implemented in `frontend/public/fonts/` — retained for decision context):*
 
 | Option | For | Against |
 |---|---|---|
-| Self-host (recommended) | No third party sees visitors' IPs; works offline and behind strict CSP; stable | Add 4 woff2 files (Inter 400/500/600, Lora italic, both SIL OFL) to `frontend/public/fonts/` (folder already exists, empty) and change 4 `src:` lines; about 300 KB |
+| Self-host *(selected & implemented)* | No third party sees visitors' IPs; works offline and behind strict CSP; stable | Bundled 4 woff2 files (Inter 400/500/600, Lora italic, SIL OFL) in `frontend/public/fonts/` (~168 KB total on disk) |
 | Google Fonts or another CDN | One line; cached | Visitor IPs sent to a third party (a GDPR concern in the EU); external dependency |
 | Keep `static.figma.com` | No work | Not a public CDN: no stability or usage guarantee, may stop serving or block cross-origin use; visitor IPs sent to Figma |
 
-The font files are a new asset: they need the user's approval and a download the user can verify.
-
 ### 4.3 Other findings
 
-- Transitive drift fixed 2026-11-29: `fastapi 0.142.2` declares only `starlette>=0.46.0` (no upper bound), so a clean install took starlette 1.10.0 and anyio 4.16.0 instead of the tested 1.7.0 / 4.15.1 (the suite passed on both). `backend/constraints.txt` records the exact tested environment (`pip freeze`); `requirements-dev.txt` applies it with `-c`; production installs with `-c constraints.txt`. `requirements.txt` (protected) was not changed again. Verified: clean production venv resolves the tested versions; clean dev venv equals the tested venv; 873 tests pass. To upgrade later: change the pins, rerun the suites, regenerate the file with `pip freeze`.
-- Fixed 2026-11-29: `backend/requirements.txt` now pins every direct dependency to the tested versions, and `pytest` moved to `backend/requirements-dev.txt`. `httpx` stays in production requirements although only tests use it (TestClient); moving it is a separate decision. Before the fix it was unpinned except `dnspython`, and it installed `pytest` in production. Tested versions today: fastapi 0.142.2, starlette 1.7.0, uvicorn 0.54.0, pydantic 2.13.5, httpx 0.28.1, python-dotenv 1.2.4, dnspython 2.9.2, pytest 9.1.1. It is a protected S1 file: changing it needs approval.
+- Transitive drift fixed 2026-11-29 *(historical baseline; backend suite now has 992 tests)*: `fastapi 0.142.2` declares only `starlette>=0.46.0` (no upper bound), so a clean install took starlette 1.10.0 and anyio 4.16.0 instead of the tested 1.7.0 / 4.15.1 (the suite passed on both). `backend/constraints.txt` records the exact tested environment (`pip freeze`); `requirements-dev.txt` applies it with `-c`; production installs with `-c constraints.txt`. `requirements.txt` (protected) was not changed again. Verified on `2026-11-29`: clean production venv resolved the tested versions; clean dev venv equaled the tested venv; 873 tests passed. To upgrade later: change the pins, rerun the suites, regenerate the file with `pip freeze`.
+- Pinned locally `2026-11-29` *(unpublished in Git; excluded protected S1 file)*: `backend/requirements.txt` pins every direct dependency on disk (`fastapi==0.142.2`, `uvicorn==0.54.0`, `pydantic==2.13.5`, `httpx==0.28.1`, `python-dotenv==1.2.4`, `dnspython==2.9.2`) with `pytest` moved to `backend/requirements-dev.txt`, and remains local-only (` M backend/requirements.txt`, not published in M2.5 or M3) until explicitly authorized. `httpx` stays in `requirements.txt` although only tests use it (TestClient); moving it is a separate decision. Tested versions on `2026-11-29`: fastapi 0.142.2, starlette 1.7.0, uvicorn 0.54.0, pydantic 2.13.5, httpx 0.28.1, python-dotenv 1.2.4, dnspython 2.9.2, pytest 9.1.1.
 - 503 `analysis_unavailable` and `advisor_unavailable` return `detail.reason` (provider error text, at most 300 characters) to the browser. The texts are built from status codes and model names, with no key; a parse failure may quote model output derived from the user's own answers. Low risk; can be reduced to an error category.
 - FastAPI warns that `@app.on_event("startup")` is deprecated; it still works on the tested version.
 - Tooling: `pnpm exec vitest run <one file>` fails in `src/test/setup.ts` ("failed to find the current suite") while the full `pnpm test` passes. Use `pnpm test`; no product impact.
 
-## 5. Publication strategy and commit plan (preparation only)
+## 5. Publication strategy and commit plan (`2026-11-29` historical preparation snapshot — superseded by M2.5 & M3)
 
-**Git state (verified 2026-11-29):** branch `feat/screen-13-recover-and-continue`, HEAD `9d8375c`, tree identical to `origin/main` `3cbbe07` (PR #19 merged); local `main` behind `origin/main`. 154 uncommitted files (56 modified, 98 untracked), nothing staged. Inventory: Appendix A.
+**Historical Git state (`2026-11-29`; superseded by M2.5 `39` commits & M3 `10` commits merged to `origin/main` `d4251883`, leaving only local-only `backend/requirements.txt`):** branch `feat/screen-13-recover-and-continue`, HEAD `9d8375c`, tree identical to `origin/main` `3cbbe07` (PR #19 merged); local `main` behind `origin/main`. 154 uncommitted files (56 modified, 98 untracked), nothing staged. Inventory: Appendix A.
 
 **Recommendation: one PR.** `backend/app/main.py`, `schemas.py`, `sessions.py`, `frontend/src/api/types.ts` and `App.tsx` interleave S2, B1–B8, DQ1–DQ8 and F/R changes, and the frontend contract fixtures are generated by a backend test, so a backend-only or frontend-only PR fails its own tests.
 
@@ -184,7 +189,7 @@ Steps for the user (none run by Claude):
 
 Line endings: every file touched on 2026-11-29 is LF, UTF-8 without BOM; 50 older files are CRLF in the working copy (consistent, never mixed). `core.autocrlf=true` stores LF, so the commits are unaffected.
 
-## Appendix A — Uncommitted files (154: 56 modified, 98 untracked, 0 staged)
+## Appendix A — Historical `2026-11-29` Uncommitted Inventory (154: 56 modified, 98 untracked, 0 staged — published in M2.5/M3 except `backend/requirements.txt`)
 
 `M` modified, `??` untracked. **new today** / *changed today* mark 2026-11-29 work; everything else predates this session (S1–S4 work recorded in `EXECUTION_LOG.md`). Generated from `git status --porcelain -uall`.
 
