@@ -15,8 +15,8 @@ Covers:
 """
 import pytest
 
-from backend.app.analysis.objectives import validate_objectives
-from backend.app.schemas import Objective, ProfileInput, ProfileAnalysis, SearchIntent
+from backend.app.analysis.objectives import _VALID_TYPES, validate_objectives
+from backend.app.schemas import Objective, ObjectiveType, ProfileInput, ProfileAnalysis, SearchIntent
 
 
 def test_immediate_internship_objective():
@@ -245,3 +245,40 @@ def test_llm_extraction_failure_keyword_fallback():
     assert len(objs) >= 1
     assert any(o.type == "internship" for o in objs)
     assert objs[0].source_fields == ["immediate_priority"]
+
+
+def test_all_canonical_objective_types_supported_and_invalid_coerced():
+    canonical = (
+        "internship", "job", "part_time_job", "scholarship", "fellowship",
+        "degree_program", "research_position", "training", "competition",
+        "grant", "other",
+    )
+    assert {t.value for t in ObjectiveType} == set(canonical)
+    assert _VALID_TYPES == set(canonical)
+
+    for idx, otype in enumerate(canonical):
+        quote = f"seeking {otype.replace('_', ' ')} opportunity {idx}"
+        profile = ProfileInput(immediate_priority=quote)
+        validated = validate_objectives(
+            [Objective(id="raw", type=otype, quote=quote, source_fields=["immediate_priority"])],
+            profile,
+        )
+        assert len(validated) == 1
+        assert validated[0].type == otype
+
+    # Case/whitespace normalization vs invalid/blank coercion to "other"
+    padded = Objective(id="o1", type="  TRAINING  ", quote="training opportunity")
+    assert padded.type == ObjectiveType.TRAINING
+    assert str(padded.type) == "training"
+
+    for invalid in ("bootcamp_special", "", None):
+        bad = Objective(id="o2", type=invalid, quote="my special goal")  # type: ignore[arg-type]
+        assert bad.type == ObjectiveType.OTHER
+
+    profile = ProfileInput(immediate_priority="Seeking special unknown goal next semester.")
+    validated_bad = validate_objectives(
+        [Objective(id="raw", type="invalid_type_xyz", quote="special unknown goal", source_fields=["immediate_priority"])],
+        profile,
+    )
+    assert len(validated_bad) == 1
+    assert validated_bad[0].type == ObjectiveType.OTHER

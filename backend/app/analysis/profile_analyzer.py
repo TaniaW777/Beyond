@@ -52,7 +52,7 @@ _SCHEMA_DESCRIPTION = """{
                      "expected_graduation": null, "target_degree": null,
                      "funding_requirement": null, "geography": null,
                      "level_of_study_detail": null, "additional": {},
-                     "objectives": [{"type": "internship|job|part_time_job|scholarship|fellowship|degree_program|research_position|training|competition|other",
+                     "objectives": [{"type": "internship|job|part_time_job|scholarship|fellowship|degree_program|research_position|training|competition|grant|other",
                                      "field": null, "level": null,
                                      "compensation": "paid|unpaid|any|unknown",
                                      "schedule": "full_time|part_time|unknown",
@@ -86,7 +86,7 @@ _SYSTEM = (
     "or the opportunity type only when it states them explicitly.\n"
     "9. search_signals.objectives: extract distinct opportunities the user is actively "
     "seeking across all 4 fields (internship, job, part_time_job, scholarship, fellowship, "
-    "degree_program, research_position, training, competition, other). Distinguish "
+    "degree_program, research_position, training, competition, grant, other). Distinguish "
     "immediate opportunities (horizon='now') from future aspirations (horizon='later'). "
     "Every objective MUST include an exact verbatim quote from the profile input in 'quote'. "
     "Never combine different opportunity types into one."
