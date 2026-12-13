@@ -12,6 +12,8 @@ import AdvisorChat from "./screens/18615"
 import ManagementGuide from "./screens/18730"
 import EditInputs from "./screens/18870"
 import RecoverAndContinue from "./screens/18992"
+import { currentLocation, go } from "./navigation"
+import { useSession } from "./session/SessionContext"
 
 function normalizePath(rawPath: string): string {
   const p = rawPath.replace(/\/+$/, "")
@@ -42,31 +44,35 @@ const routes: Record<string, React.ComponentType<{
   "/recover": RecoverAndContinue,
 }
 
-const clickRoutes: Array<[RegExp, string]> = [
-  [/begin (my )?analysis/i, "/analysis"],
-  [/strategic analysis|profile analysis/i, "/profile"],
-  [/explore opportunities|opportunit(y|ies)$/i, "/opportunities"],
-  [/explore this route|erasmus mundus|view full report/i, "/opportunity"],
-  [/open action plan|action plan$/i, "/action-plan"],
-  [/weekly mission|open weekly mission/i, "/mission"],
-  [/advisor|ask anything/i, "/advisor"],
-  [/guide$/i, "/guide"],
-  [/edit inputs|edit (my )?answers/i, "/edit-inputs"],
-  [/review (my )?inputs|back to inputs/i, "/review"],
-  [/regenerate analysis first|retry analysis|remove cv & retry/i, "/analysis"],
-  [/cancel input changes/i, "/profile"],
-  [/end session/i, "/"],
-]
-
-function go(path: string) {
-  if (window.location.pathname === path) {
-    window.scrollTo({ top: 0, behavior: "smooth" })
-    return
-  }
-  window.history.pushState({}, "", path)
-  window.dispatchEvent(new PopStateEvent("popstate"))
-  window.scrollTo({ top: 0, behavior: "smooth" })
+/** The "End session" control in the shared header (and the Guide). Matching
+ * the element itself, not ancestors' text, means a click on a nearby label
+ * such as "Current session only" never ends the session. */
+function endSessionButton(target: HTMLElement): HTMLElement | null {
+  const marked = target.closest<HTMLElement>('[data-action="end-session"]')
+  if (marked) return marked
+  const action = target.closest<HTMLElement>('[data-name="Action"]')
+  return action && action.textContent?.trim() === "End session" ? action : null
 }
+
+/** R4 (spec §6.4): shown on every app screen after the session was lost. */
+const SESSION_LOST_MESSAGE =
+  "Your previous session is no longer available. It may have expired after an hour without " +
+  "activity, or the service restarted. Your answers are still here. Please run your analysis again."
+
+function SessionLostNotice() {
+  const { state } = useSession()
+  if (!state.sessionLost) return null
+  return (
+    <div
+      className="bg-[#fff5d9] font-['Inter:Medium'] font-medium leading-[1.5] px-[80px] py-[12px] text-[#292925] text-[13px] w-full"
+      data-name="Session lost"
+      role="status"
+    >
+      {SESSION_LOST_MESSAGE}
+    </div>
+  )
+}
+
 
 function NotFound() {
   return (
@@ -119,19 +125,23 @@ class ErrorBoundary extends Component<{ children: ReactNode; path: string }, {
 }
 
 export default function App() {
-  const [path, setPath] = React.useState(window.location.pathname)
-  const currentPath = normalizePath(path)
+  // the whole location is state, so a change of query string re-renders;
+  // routes are still looked up by path only
+  const [location, setLocation] = React.useState(currentLocation())
+  const currentPath = normalizePath(location.split("?")[0])
 
   React.useEffect(() => {
-    const update = () => setPath(window.location.pathname)
+    const update = () => setLocation(currentLocation())
     window.addEventListener("popstate", update)
     return () => window.removeEventListener("popstate", update)
   }, [])
 
   const Screen = routes[currentPath]
+  const { endSession } = useSession()
+  const ending = React.useRef(false)
 
   const handleClick = (event: React.MouseEvent) => {
-    let target: HTMLElement | null = event.target as HTMLElement
+    const target = event.target as HTMLElement
 
     // Home link: When inside the application, clicking the Beyond wordmark returns home to the landing page
     const wordmark = target.closest('[data-name="Beyond wordmark"]')
@@ -146,26 +156,42 @@ export default function App() {
       return
     }
 
-    let match: typeof clickRoutes[number] | undefined
-
-    // The approved Figma export uses styled divs and paragraphs for several
-    // controls, so resolve the clicked label before checking its containers.
-    for (let depth = 0; target && depth < 4; depth += 1) {
-      const text = target.textContent?.trim() ?? ""
-      match = clickRoutes.find(([pattern]) => pattern.test(text))
-      if (match) break
-      target = target.parentElement
+    // End session (spec §10, every screen): DELETE on the server (a 404 counts
+    // as done), clear the state and sessionStorage, then return home
+    if (endSessionButton(target)) {
+      event.preventDefault()
+      if (!ending.current) {
+        ending.current = true
+        void endSession().finally(() => {
+          ending.current = false
+          go("/")
+        })
+      }
+      return
     }
 
-    if (match) {
+    // R3: navigation only from explicit targets, never from matching text
+    const nav = target.closest<HTMLElement>("[data-nav]")
+    if (nav) {
       event.preventDefault()
-      go(match[1])
+      go(nav.dataset.nav!)
+    }
+  }
+
+  // keyboard: Enter or Space on a data-nav or End session element
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return
+    const el = event.target as HTMLElement
+    if (el.matches("[data-nav], [data-action='end-session']")) {
+      event.preventDefault()
+      el.click()
     }
   }
 
   return (
     <ErrorBoundary path={currentPath}>
-      <div onClick={handleClick}>
+      <div onClick={handleClick} onKeyDown={handleKeyDown}>
+        {currentPath !== "/" && <SessionLostNotice />}
         {Screen ? <Screen onNavigate={go} /> : <NotFound />}
       </div>
     </ErrorBoundary>
