@@ -45,8 +45,15 @@ def _profile_requires_funding(profile: ProfileAnalysis) -> bool:
                for c in profile.constraints)
 
 
+def _is_wrong_type(m: OpportunityMatch) -> bool:
+    return any(r.category == "objective_alignment" and r.status == RequirementStatus.CONTRADICTED
+               for r in m.requirement_matches)
+
+
 def rank_key(m: OpportunityMatch, profile: ProfileAnalysis):
+    has_fit = 1 if (m.compatibility_score > 0 and not _is_wrong_type(m)) else 0
     return (
+        has_fit,
         _ELIG_RANK[m.eligibility_status],
         _ACTION_RANK[m.actionability_status],
         m.compatibility_score,

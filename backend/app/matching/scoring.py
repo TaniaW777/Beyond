@@ -28,6 +28,7 @@ WEIGHTS = {
     "graduation_timing": 0,          # eligibility-relevant modifier, not weighted
     "academic_requirements": 0,      # feeds eligibility, not the score
     "language_requirements": 0,      # eligibility-relevant when present
+    "objective_alignment": 0,        # feeds eligibility and wrong-type exclusion
 }
 
 _STATUS_FRACTION = {
@@ -40,11 +41,42 @@ _STATUS_FRACTION = {
 
 # dimensions that participate in eligibility determination
 _ELIGIBILITY_DIMS = {"citizenship_eligibility", "degree_level", "field",
-                     "academic_requirements", "language_requirements"}
+                     "academic_requirements", "language_requirements",
+                     "objective_alignment"}
+
+# DQ5 Q5 (approved): a strong target needs both fit floors.
+STRONG_FIT_COMPATIBILITY = 50
+STRONG_FIT_CONFIDENCE = 40
+
+
+def is_strong_target(*, compatibility_score: int, confidence_score: int,
+                     has_supported: bool, eligibility: str,
+                     alignment_contradicted: bool = False) -> bool:
+    """Shared DQ5 strong-target policy: alignment not contradicted, eligibility
+    not ineligible, at least one SUPPORTED dimension, compatibility >= 50 and
+    confidence >= 40. Used by both report labels and action-plan eligibility.
+    `eligibility` is the serialized status string, so it works for matches and
+    for report entries without duplicating the thresholds in either module."""
+    return (
+        not alignment_contradicted
+        and eligibility in ("eligible", "potentially_eligible")
+        and has_supported
+        and compatibility_score >= STRONG_FIT_COMPATIBILITY
+        and confidence_score >= STRONG_FIT_CONFIDENCE
+    )
 
 
 def score_dimensions(rows: list[RequirementMatch]) -> tuple[int, int, dict]:
     """Returns (compatibility, confidence, per-dimension fractions)."""
+    # Contradicted objective alignment (wrong opportunity type) forces zero compatibility
+    if any(r.category == "objective_alignment" and r.status == RequirementStatus.CONTRADICTED
+           for r in rows):
+        known_w = sum(WEIGHTS.get(r.category, 0) for r in rows
+                      if _STATUS_FRACTION.get(r.status) is not None)
+        fracs = {r.category: _STATUS_FRACTION.get(r.status) for r in rows
+                 if WEIGHTS.get(r.category, 0) > 0}
+        return 0, known_w, fracs
+
     num = den = 0.0
     known_weight = 0
     fracs = {}
@@ -148,6 +180,8 @@ class MatchingService:
                            "requirements remain unconfirmed")
         if confidence < 50:
             reasons.append("low evidence confidence — several dimensions unknown")
+        obj_row = next((r for r in rows if r.category == "objective_alignment"), None)
+        obj_ids = list(obj_row.evidence_ids) if obj_row and obj_row.evidence_ids else []
         return OpportunityMatch(
             candidate_id=v.candidate_id or v.candidate.candidate_id,
             opportunity_name=v.candidate.name,
@@ -159,4 +193,5 @@ class MatchingService:
             ranking_reasons=reasons,
             actionability_status=actionability,
             funding_fit=funding,
-            overall_status=v.overall_status)
+            overall_status=v.overall_status,
+            objective_ids=obj_ids)
