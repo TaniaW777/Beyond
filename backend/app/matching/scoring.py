@@ -14,7 +14,7 @@ from ..schemas import (ActionabilityStatus, ClaimStatus, EligibilityStatus,
 from .matcher import RequirementMatcher, _claim, _row
 from ..schemas import ClaimCategory
 
-# dimension weights (spec): total 100
+# relative dimension weights (preserved intact; normalized over TOTAL_WEIGHT = 105)
 WEIGHTS = {
     "degree_level": 20,
     "field": 20,
@@ -30,6 +30,7 @@ WEIGHTS = {
     "language_requirements": 0,      # eligibility-relevant when present
     "objective_alignment": 0,        # feeds eligibility and wrong-type exclusion
 }
+TOTAL_WEIGHT = sum(WEIGHTS.values())
 
 _STATUS_FRACTION = {
     RequirementStatus.SUPPORTED: 1.0,
@@ -75,7 +76,7 @@ def score_dimensions(rows: list[RequirementMatch]) -> tuple[int, int, dict]:
                       if _STATUS_FRACTION.get(r.status) is not None)
         fracs = {r.category: _STATUS_FRACTION.get(r.status) for r in rows
                  if WEIGHTS.get(r.category, 0) > 0}
-        return 0, known_w, fracs
+        return 0, (round(100 * known_w / TOTAL_WEIGHT) if TOTAL_WEIGHT else 0), fracs
 
     num = den = 0.0
     known_weight = 0
@@ -92,12 +93,14 @@ def score_dimensions(rows: list[RequirementMatch]) -> tuple[int, int, dict]:
         den += w
         known_weight += w
     compatibility = round(100 * num / den) if den else 0
-    confidence = known_weight  # weights total 100 -> already a percentage
+    confidence = round(100 * known_weight / TOTAL_WEIGHT) if TOTAL_WEIGHT else 0
     return compatibility, confidence, fracs
 
 
 def funding_fit_of(rows: list[RequirementMatch], v: VerifiedOpportunity) -> FundingFit:
     frow = next((r for r in rows if r.category == "funding"), None)
+    if frow and frow.status == RequirementStatus.NOT_APPLICABLE:
+        return FundingFit.UNKNOWN
     claim = _claim(v, ClaimCategory.FUNDING) or _claim(v, ClaimCategory.FUNDING_SCOPE)
     if claim is None:
         return FundingFit.NO_FUNDING_EVIDENCE
