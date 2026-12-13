@@ -6,7 +6,7 @@
       "opportunity": "Fake Opp 2",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "funding_fit": "fully_funded_indicated",
       "actionability_status": "actionable"
     },
@@ -16,7 +16,7 @@
       "opportunity": "Fake Opp 1",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "funding_fit": "fully_funded_indicated",
       "actionability_status": "actionable"
     },
@@ -26,7 +26,7 @@
       "opportunity": "Fake Opp 0",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "funding_fit": "fully_funded_indicated",
       "actionability_status": "actionable"
     }
@@ -37,7 +37,7 @@
       "opportunity_name": "Fake Opp 2",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "requirement_matches": [
         {
           "category": "degree_level",
@@ -197,7 +197,7 @@
       ],
       "gaps": [],
       "ranking_reasons": [
-        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "compatibility 100/100 over known evidence (confidence 19/100)",
         "eligibility: potentially_eligible",
         "funding: fully_funded_indicated",
         "actionability: actionable",
@@ -216,7 +216,7 @@
       "opportunity_name": "Fake Opp 1",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "requirement_matches": [
         {
           "category": "degree_level",
@@ -376,7 +376,7 @@
       ],
       "gaps": [],
       "ranking_reasons": [
-        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "compatibility 100/100 over known evidence (confidence 19/100)",
         "eligibility: potentially_eligible",
         "funding: fully_funded_indicated",
         "actionability: actionable",
@@ -395,7 +395,7 @@
       "opportunity_name": "Fake Opp 0",
       "eligibility_status": "potentially_eligible",
       "compatibility_score": 100,
-      "confidence_score": 20,
+      "confidence_score": 19,
       "requirement_matches": [
         {
           "category": "degree_level",
@@ -555,7 +555,7 @@
       ],
       "gaps": [],
       "ranking_reasons": [
-        "compatibility 100/100 over known evidence (confidence 20/100)",
+        "compatibility 100/100 over known evidence (confidence 19/100)",
         "eligibility: potentially_eligible",
         "funding: fully_funded_indicated",
         "actionability: actionable",

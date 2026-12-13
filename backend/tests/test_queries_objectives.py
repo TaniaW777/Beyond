@@ -231,3 +231,71 @@ def test_unserved_objectives_recorded():
     # Objectives 4 and 5 could not get query slots and must be in unsearched_objectives
     unsearched_ids = {u.id for u in intent.unsearched_objectives}
     assert "o4" in unsearched_ids or "o5" in unsearched_ids
+
+
+@pytest.mark.parametrize(
+    ("otype", "prefix", "expected_keyword"),
+    [
+        ("training", "training:", "training"),
+        ("competition", "competition:", "competition"),
+        ("grant", "grant:", "grant"),
+    ],
+)
+def test_canonical_grant_training_competition_queries(otype, prefix, expected_keyword):
+    obj = Objective(
+        id="o1",
+        type=otype,
+        field="machine learning",
+        horizon="now",
+        quote=f"seeking {otype} in machine learning",
+        source_fields=["immediate_priority"],
+    )
+    intent = SearchIntent(objectives=[obj])
+    queries = QueryGenerator(max_queries=4).generate(intent)
+    assert len(queries) >= 1
+    assert all(q["theme"].startswith(prefix) for q in queries)
+    assert any(expected_keyword in q["query"].lower() for q in queries)
+
+
+@pytest.mark.parametrize("otype", ["job", "part_time_job", "internship", "training", "competition", "other"])
+def test_funding_requirement_does_not_leak_fully_funded_into_non_funding_objectives(otype):
+    obj = Objective(
+        id="o1",
+        type=otype,
+        field="software engineering",
+        compensation="unknown",
+        horizon="now",
+        quote=f"seeking {otype} in software engineering",
+        source_fields=["immediate_priority"],
+    )
+    intent = SearchIntent(
+        primary_goal=f"{otype} in software engineering",
+        target_fields=["software engineering"],
+        funding_requirement="Fully funded",
+        objectives=[obj],
+    )
+    queries = QueryGenerator(max_queries=4).generate(intent)
+    assert len(queries) >= 1
+    assert all("fully funded" not in q["query"].lower() for q in queries)
+
+
+@pytest.mark.parametrize("otype", ["scholarship", "degree_program"])
+def test_funding_requirement_retains_fully_funded_for_academic_funding_objectives(otype):
+    obj = Objective(
+        id="o1",
+        type=otype,
+        field="machine learning",
+        level="Master's",
+        compensation="unknown",
+        horizon="now",
+        quote=f"fully funded {otype}",
+        source_fields=["immediate_priority"],
+    )
+    intent = SearchIntent(
+        primary_goal=f"fully funded {otype}",
+        target_fields=["machine learning"],
+        funding_requirement="Fully funded",
+        objectives=[obj],
+    )
+    queries = QueryGenerator(max_queries=4).generate(intent)
+    assert any("fully funded" in q["query"].lower() for q in queries)

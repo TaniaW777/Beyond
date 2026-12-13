@@ -10,12 +10,9 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from ..schemas import Objective, ProfileInput
+from ..schemas import Objective, ObjectiveType, ProfileInput
 
-_VALID_TYPES = {
-    "internship", "job", "part_time_job", "scholarship", "fellowship",
-    "degree_program", "research_position", "training", "competition", "other"
-}
+_VALID_TYPES = {t.value for t in ObjectiveType}
 
 _VALID_COMPENSATION = {"paid", "unpaid", "any", "unknown"}
 _VALID_SCHEDULE = {"full_time", "part_time", "unknown"}

@@ -264,3 +264,38 @@ def test_stale_source_does_not_poison_verified_claim_from_current_source():
     merged = merge_claim_sets([c1, c2])
     # two different dates from official sources -> conflict is the honest outcome
     assert claims_of(merged, "deadline").status == ClaimStatus.CONFLICTING
+
+
+def test_compensation_and_opportunity_type_claim_categories_supported():
+    from backend.app.llm.base import LLMChain
+    from backend.app.schemas import Claim
+    from backend.app.verification.extract import EvidenceExtractor
+    from backend.tests.fakes import FakeLLM
+
+    payload = (
+        '{"evidence": ['
+        '{"category": "opportunity_type", "value": "internship", '
+        '"snippet": "Summer Engineering Internship", "explicit": true, "qualifiers": []},'
+        '{"category": "compensation", "value": "paid monthly stipend", '
+        '"snippet": "paid monthly stipend of $2000", "explicit": true, "qualifiers": []},'
+        '{"category": "invalid_category_xyz", "value": "x", '
+        '"snippet": "x", "explicit": true, "qualifiers": []}'
+        ']}'
+    )
+    extractor = EvidenceExtractor(LLMChain([FakeLLM("fake", content=payload)]))
+    page = "Summer Engineering Internship offering a paid monthly stipend of $2000."
+    drafts, warning = extractor.extract(page, "https://official.example.org/intern", True)
+    assert warning is None
+    assert {d.category for d in drafts} == {
+        ClaimCategory.OPPORTUNITY_TYPE,
+        ClaimCategory.COMPENSATION,
+    }
+
+    claims, _ = evaluate_drafts(drafts, OFFICIAL, today=TODAY)
+    assert claims_of(claims, "compensation").status == ClaimStatus.VERIFIED
+    assert claims_of(claims, "opportunity_type").status == ClaimStatus.VERIFIED
+
+    # Unknown legacy field string on Claim does not crash merge_claim_sets
+    legacy_unknown = Claim(field="legacy_unknown_field", value="x", status=ClaimStatus.UNVERIFIED)
+    merged = merge_claim_sets([claims, [legacy_unknown]])
+    assert any(c.category == ClaimCategory.COMPENSATION for c in merged)

@@ -312,9 +312,62 @@ def test_unknown_not_positive_evidence():
 
 
 def test_confidence_reflects_known_weight():
+    from backend.app.matching.scoring import TOTAL_WEIGHT, WEIGHTS, score_dimensions
+    from backend.app.schemas import RequirementMatch
+
+    assert TOTAL_WEIGHT == 105
+    assert sum(WEIGHTS.values()) == TOTAL_WEIGHT
+
     m = match_of(profile(), vopp([claim(ClaimCategory.DEGREE_LEVEL, "Master's")]))
-    # only degree_level (w=20) known -> confidence 20
-    assert m.confidence_score == 20
+    # only degree_level (w=20) known -> round(100 * 20 / 105) = 19
+    assert m.confidence_score == 19
+
+    # All nine weighted dimensions known -> confidence normalized to 100 (not 105)
+    all_weighted_rows = [
+        RequirementMatch(
+            category=cat, requirement="req", status=RequirementStatus.SUPPORTED,
+            explanation="ok",
+        )
+        for cat, w in WEIGHTS.items() if w > 0
+    ]
+    compat_all, conf_all, _ = score_dimensions(all_weighted_rows)
+    assert compat_all == 100
+    assert conf_all == 100
+
+    # No weighted dimensions known -> (0, 0)
+    unknown_rows = [
+        RequirementMatch(
+            category=cat, requirement="req", status=RequirementStatus.UNKNOWN,
+            explanation="unknown",
+        )
+        for cat, w in WEIGHTS.items() if w > 0
+    ]
+    compat_none, conf_none, _ = score_dimensions(unknown_rows)
+    assert (compat_none, conf_none) == (0, 0)
+
+    # Partially known dimensions preserve compatibility_score & normalize confidence_score
+    partial_cats = {"degree_level", "field", "funding"}  # 20 + 20 + 15 = 55 / 105 -> 52
+    partial_rows = [
+        RequirementMatch(
+            category=cat, requirement="req",
+            status=RequirementStatus.SUPPORTED if cat in partial_cats else RequirementStatus.UNKNOWN,
+            explanation="ok",
+        )
+        for cat, w in WEIGHTS.items() if w > 0
+    ]
+    compat_partial, conf_partial, _ = score_dimensions(partial_rows)
+    assert compat_partial == 100
+    assert conf_partial == round(100 * 55 / 105) == 52
+
+    # Mixed compatibility with partial known weight leaves relative compatibility intact
+    mixed_rows = [
+        RequirementMatch(category="degree_level", requirement="r", status=RequirementStatus.SUPPORTED, explanation="ok"),
+        RequirementMatch(category="field", requirement="r", status=RequirementStatus.CONTRADICTED, explanation="no"),
+        RequirementMatch(category="funding", requirement="r", status=RequirementStatus.PARTIAL, explanation="partial"),
+    ]
+    compat_mixed, conf_mixed, _ = score_dimensions(mixed_rows)
+    assert compat_mixed == round(100 * (20 * 1.0 + 20 * 0.0 + 15 * 0.5) / 55)
+    assert conf_mixed == 52
 
 
 def test_hard_constraint_ineligible():

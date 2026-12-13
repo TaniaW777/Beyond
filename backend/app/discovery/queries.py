@@ -80,6 +80,14 @@ OBJECTIVE_TEMPLATES: dict[str, list[tuple[str, str]]] = {
         ("grant:research", "research grants for {level} in {field} {geo}"),
         ("grant:funding", "innovation and research grant funding {field} {geo}"),
     ],
+    "training": [
+        ("training:programs", "{field} training programs courses {geo}"),
+        ("training:workshops", "{field} workshops bootcamps skills {geo}"),
+    ],
+    "competition": [
+        ("competition:contests", "{field} competitions challenges awards {geo}"),
+        ("competition:hackathons", "{field} hackathons prizes student contests {geo}"),
+    ],
     "other": [
         ("other:opportunities", "{comp} {field} opportunities programs {geo}"),
         ("other:development", "professional development funding in {field} {geo}"),
@@ -204,13 +212,16 @@ class QueryGenerator:
 
         geo = (obj.geography or intent.geography or "").strip()
 
-        # Compensation handling
+        # Compensation handling: scholarship-style "fully funded" applies only
+        # to funding-bearing academic/grant objectives, never to jobs or internships.
         comp = ""
         if obj.compensation == "paid":
             comp = "paid"
         elif obj.compensation == "unpaid":
             comp = ""
-        elif intent.funding_requirement:
+        elif intent.funding_requirement and obj.type in (
+            "scholarship", "fellowship", "degree_program", "grant"
+        ):
             comp = "fully funded"
 
         # Lookup template family

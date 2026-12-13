@@ -655,3 +655,136 @@ def test_s4_reproduction_explicit_scholarship_is_excluded():
     assert selection.excluded_wrong_type_ids == ("c1",)
     assert candidate.excluded_reason == "wrong_type"
 
+
+def test_objective_type_taxonomy_aligned_in_normalize():
+    from backend.app.matching.normalize import COMPATIBLE_TYPES, OPPORTUNITY_TYPES, infer_opportunity_type
+    from backend.app.schemas import ObjectiveType
+
+    canonical = {t.value for t in ObjectiveType}
+    assert OPPORTUNITY_TYPES == canonical
+    assert set(COMPATIBLE_TYPES.keys()) == canonical
+
+    assert infer_opportunity_type(name="ML Research Grant 2027", candidate_type="grant") == "grant"
+    assert infer_opportunity_type(name="Applied AI Training Program", raw_details="6-week bootcamp") == "training"
+    assert infer_opportunity_type(name="Global AI Hackathon Competition") == "competition"
+
+    # Cross-type safety: training matches training, competition matches competition
+    assert not is_wrong_type("training", [Objective(id="o1", type="training", horizon="now")])
+    assert is_wrong_type("competition", [Objective(id="o1", type="training", horizon="now")])
+    assert not is_wrong_type("grant", [Objective(id="o1", type="scholarship", horizon="now")])
+
+
+@pytest.mark.parametrize("opp_type", ["job", "part_time_job", "internship"])
+def test_employment_and_internship_never_get_fully_funded_fit(opp_type):
+    obj = Objective(id="o1", type=opp_type, field="Computer Science", horizon="now")
+    p = make_profile(objectives=[obj])
+    v = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, opp_type),
+            make_claim(ClaimCategory.FUNDING, "full-time position funded with stipend"),
+            make_claim(ClaimCategory.FIELD, "Computer Science"),
+        ],
+        name=f"Example {opp_type}",
+        cid="c_emp",
+    )
+    m = SVC.match_one(p, v)
+    frow = next(r for r in m.requirement_matches if r.category == "funding")
+    assert frow.status == RequirementStatus.NOT_APPLICABLE
+    assert m.funding_fit == FundingFit.UNKNOWN
+
+    report = GEN.generate(p, [m], [v])
+    assert report.entries[0].funding.fit != FundingFit.FULLY_FUNDED_INDICATED.value
+    assert "compensation applies" in report.entries[0].funding.statement
+
+
+def test_scholarship_retains_fully_funded_classification():
+    obj = Objective(id="o1", type="scholarship", field="Machine Learning", horizon="now")
+    p = make_profile(objectives=[obj])
+    v = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+            make_claim(ClaimCategory.FUNDING, "fully funded covering tuition and living"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+        ],
+        name="Example Merit Scholarship",
+        cid="c_sch",
+    )
+    m = SVC.match_one(p, v)
+    frow = next(r for r in m.requirement_matches if r.category == "funding")
+    assert frow.status == RequirementStatus.SUPPORTED
+    assert m.funding_fit == FundingFit.FULLY_FUNDED_INDICATED
+
+    report = GEN.generate(p, [m], [v])
+    assert report.entries[0].funding.fit == FundingFit.FULLY_FUNDED_INDICATED.value
+
+
+def test_compensation_validation_uses_only_verified_claims_never_raw_details():
+    obj = Objective(id="o1", type="internship", field="Computer Science", compensation="paid", horizon="now")
+    p = make_profile(objectives=[obj])
+
+    # 1. Verified unpaid compensation contradicts paid objective
+    v_verified_unpaid = make_vopp(
+        [
+            make_claim(ClaimCategory.OPPORTUNITY_TYPE, "internship"),
+            Claim(
+                field="compensation",
+                value="unpaid volunteer internship",
+                status=ClaimStatus.VERIFIED,
+                quote="This is an unpaid internship.",
+                category=ClaimCategory.COMPENSATION,
+                evidence_ids=["ev0"],
+                source_url="https://official.example.org/intern",
+            ),
+        ],
+        name="Verified Unpaid Internship",
+        cid="c_unpaid",
+    )
+    m_unpaid = SVC.match_one(p, v_verified_unpaid)
+    align_unpaid = next(r for r in m_unpaid.requirement_matches if r.category == "objective_alignment")
+    assert align_unpaid.status == RequirementStatus.CONTRADICTED
+    assert "unpaid" in align_unpaid.explanation
+
+    # 2. Unverified claim & unverified discovery raw_details saying unpaid must NOT contradict
+    v_unverified = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "internship"),
+            Claim(
+                field="compensation",
+                value="unpaid",
+                status=ClaimStatus.UNVERIFIED,
+                quote="unpaid rumor",
+                category=None,  # also checks field-name fallback for Claim(field="compensation")
+                evidence_ids=["ev1"],
+                source_url="https://blog.example.org/intern",
+            ),
+        ],
+        name="Unverified Rumor Internship",
+        cid="c_unver",
+    )
+    v_unverified.candidate.raw_details = "Unpaid summer internship rumor on forum"
+    m_unver = SVC.match_one(p, v_unverified)
+    align_unver = next(r for r in m_unver.requirement_matches if r.category == "objective_alignment")
+    assert align_unver.status == RequirementStatus.SUPPORTED
+
+    # 3. Verified paid compensation confirms alignment cleanly
+    v_paid = make_vopp(
+        [
+            make_claim(ClaimCategory.OPPORTUNITY_TYPE, "internship"),
+            Claim(
+                field="compensation",
+                value="paid monthly stipend",
+                status=ClaimStatus.VERIFIED,
+                quote="Interns receive a paid monthly stipend.",
+                category=ClaimCategory.COMPENSATION,
+                evidence_ids=["ev2"],
+                source_url="https://official.example.org/paid",
+            ),
+        ],
+        name="Verified Paid Internship",
+        cid="c_paid",
+    )
+    m_paid = SVC.match_one(p, v_paid)
+    align_paid = next(r for r in m_paid.requirement_matches if r.category == "objective_alignment")
+    assert align_paid.status == RequirementStatus.SUPPORTED
+    assert "verified compensation confirms paid" in align_paid.explanation
+

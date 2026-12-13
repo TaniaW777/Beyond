@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime, timezone
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
@@ -66,11 +66,13 @@ class ClaimCategory(str, Enum):
     PROGRAM_IDENTITY = "program_identity"
     ORGANIZATION = "organization"
     PROGRAM_TYPE = "program_type"
+    OPPORTUNITY_TYPE = "opportunity_type"
     DEGREE_LEVEL = "degree_level"
     FIELD = "field"
     STUDY_LOCATION = "study_location"
     FUNDING = "funding"
     FUNDING_SCOPE = "funding_scope"
+    COMPENSATION = "compensation"
     TUITION_COVERAGE = "tuition_coverage"
     LIVING_SUPPORT = "living_support"
     TRAVEL_SUPPORT = "travel_support"
@@ -254,13 +256,28 @@ class ProfileUncertainty(BaseModel):
     how_to_resolve: str
 
 
+class ObjectiveType(StrEnum):
+    """Canonical opportunity objective types shared with the frontend contract."""
+    INTERNSHIP = "internship"
+    JOB = "job"
+    PART_TIME_JOB = "part_time_job"
+    SCHOLARSHIP = "scholarship"
+    FELLOWSHIP = "fellowship"
+    DEGREE_PROGRAM = "degree_program"
+    RESEARCH_POSITION = "research_position"
+    TRAINING = "training"
+    COMPETITION = "competition"
+    GRANT = "grant"
+    OTHER = "other"
+
+
 class Objective(BaseModel):
     """A distinct opportunity type or educational/career objective sought by the user.
 
     Extracted from the 4 profile fields, validated against original text.
     """
     id: str = "o1"
-    type: str = "other"  # internship | job | part_time_job | scholarship | fellowship | degree_program | research_position | training | competition | other
+    type: ObjectiveType = ObjectiveType.OTHER
     field: Optional[str] = None
     level: Optional[str] = None
     compensation: str = "unknown"  # paid | unpaid | any | unknown
@@ -269,6 +286,18 @@ class Objective(BaseModel):
     horizon: str = "now"           # now | later
     quote: str = ""
     source_fields: list[str] = Field(default_factory=list)
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _coerce_type(cls, value: Any) -> ObjectiveType:
+        if isinstance(value, ObjectiveType):
+            return value
+        if isinstance(value, str):
+            try:
+                return ObjectiveType(value.strip().lower())
+            except ValueError:
+                return ObjectiveType.OTHER
+        return ObjectiveType.OTHER
 
 
 class SearchSignals(BaseModel):
