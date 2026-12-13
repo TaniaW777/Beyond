@@ -51,7 +51,13 @@ _SCHEMA_DESCRIPTION = """{
   "search_signals": {"current_field": null, "target_field": null,
                      "expected_graduation": null, "target_degree": null,
                      "funding_requirement": null, "geography": null,
-                     "level_of_study_detail": null, "additional": {}},
+                     "level_of_study_detail": null, "additional": {},
+                     "objectives": [{"type": "internship|job|part_time_job|scholarship|fellowship|degree_program|research_position|training|competition|other",
+                                     "field": null, "level": null,
+                                     "compensation": "paid|unpaid|any|unknown",
+                                     "schedule": "full_time|part_time|unknown",
+                                     "geography": null, "horizon": "now|later",
+                                     "quote": "verbatim quote from user input"}]},
   "narrative_summary": "2-3 sentences"
 }"""
 
@@ -74,7 +80,16 @@ _SYSTEM = (
     "Every preparation priority must address an identified gap. Use priority tiers "
     "high, medium, low.\n"
     "6. search_signals: populate only what the profile establishes; null otherwise.\n"
-    "7. Section assessments use only available evidence and list what's missing."
+    "7. Section assessments use only available evidence and list what's missing.\n"
+    "8. immediate_priority is the user's current objective. Order "
+    "preparation_priorities by relevance to it. Set search_signals.target_degree "
+    "or the opportunity type only when it states them explicitly.\n"
+    "9. search_signals.objectives: extract distinct opportunities the user is actively "
+    "seeking across all 4 fields (internship, job, part_time_job, scholarship, fellowship, "
+    "degree_program, research_position, training, competition, other). Distinguish "
+    "immediate opportunities (horizon='now') from future aspirations (horizon='later'). "
+    "Every objective MUST include an exact verbatim quote from the profile input in 'quote'. "
+    "Never combine different opportunity types into one."
 )
 
 _USER_TMPL = "Profile input (field: value lines):\n{profile_fields}\n\nProduce the strict JSON analysis."

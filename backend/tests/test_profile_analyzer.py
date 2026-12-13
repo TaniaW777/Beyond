@@ -114,3 +114,32 @@ def test_empty_structured_profile_rejected():
     from backend.app.schemas import ProfileInput
     with pytest.raises(AnalysisError, match="empty"):
         analyzer_with(GOOD).analyze(ProfileInput())
+
+
+# --- Phase 2B B1: immediate_priority (spec rev 118 §4.2) ----------------------
+
+class RecordingLLM(FakeLLM):
+    def complete(self, messages, **k):
+        self.messages = messages
+        return super().complete(messages, **k)
+
+
+def test_prompt_contains_immediate_priority_and_rule():
+    from backend.app.schemas import ProfileInput
+    llm = RecordingLLM("fake", content=GOOD)
+    ProfileAnalyzer(LLMChain([llm])).analyze(ProfileInput(
+        immediate_priority="A funded Master's in data science"))
+    system, user = llm.messages[0]["content"], llm.messages[1]["content"]
+    assert "immediate_priority: A funded Master's in data science" in user
+    assert "immediate_priority is the user's current objective" in system
+    assert "Order preparation_priorities by relevance to it" in system
+
+
+def test_analysis_never_takes_priority_from_the_model():
+    """The model's output may contain an immediate_priority; the analyzer
+    result keeps it only until submit_profile overwrites it from the request
+    (checked end to end in test_profile_contract.py)."""
+    from backend.app.schemas import ProfileAnalysis
+    assert "immediate_priority" in ProfileAnalysis.model_fields
+    a = analyzer_with(GOOD).analyze("profile text")
+    assert a.immediate_priority is None
