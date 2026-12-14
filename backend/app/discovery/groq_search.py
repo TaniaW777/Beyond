@@ -20,6 +20,7 @@ import urllib.request
 from typing import Optional
 
 from .. import limits
+from ..llm._dq9_meter import capture_q8_structure, reserve_groq_call
 from ..schemas import OpportunityCandidate
 from .base import (
     DiscoveryProvider,
@@ -162,12 +163,21 @@ class GroqSearchProvider(DiscoveryProvider):
     def _execute_request(self, req: urllib.request.Request, timeout: int = 240) -> dict:
         """Executes a single HTTP request within the shared search concurrency slot."""
         with limits.get_slots().hold("search"):
+            reserve_groq_call(
+                "browser_search",
+                self.model,
+                ceiling_error=SharedSearchBudgetExhaustedError(
+                    "DQ9 live call ceiling reached"
+                ),
+            )
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
                 try:
-                    return json.loads(raw.decode("utf-8"))
+                    data = json.loads(raw.decode("utf-8"))
                 except Exception as ex:
                     raise ProviderResponseError(f"malformed JSON from provider: {ex}")
+                capture_q8_structure(data)
+                return data
 
     def discover(self, query: str, *, max_results: int = 8,
                  objective_hint: Optional[dict] = None) -> DiscoveryResult:
