@@ -43,7 +43,7 @@ const SAMPLE = ["Maya", "Erasmus Mundus", "flood-risk", "88/100", "12 routes", "
 
 describe("no sample content after a real analysis", () => {
   it.each(["/analysis", "/profile", "/opportunities", `/opportunity?id=${firstEntry.candidate_id}&g=${sessionSummary.generation}`,
-           "/action-plan", "/advisor", "/edit-inputs", "/recover"])("%s", async (path) => {
+           "/action-plan", "/advisor", "/guide", "/edit-inputs", "/recover"])("%s", async (path) => {
     const text = visibleText(await open(path))
     for (const s of SAMPLE) expect(text).not.toContain(s)
   })

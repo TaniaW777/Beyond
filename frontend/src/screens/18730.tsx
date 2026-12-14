@@ -98,6 +98,7 @@ export default function Component10YourOpportunityManagementGuide() {
         <p
           className="font-['Inter:Medium'] font-medium relative shrink text-black"
           data-node-id="27:18743"
+          hidden
         >
           Illustrative session · Maya Rao, fictional student
         </p>
