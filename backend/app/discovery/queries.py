@@ -11,6 +11,7 @@ slots, preservation of unsearched objectives, and elimination of literal "None".
 """
 from __future__ import annotations
 
+from ..matching.normalize import has_funded_graduate_intent
 from ..schemas import Objective, SearchIntent
 
 # Legacy theme key -> template. Placeholders: f=field, d=degree, g=geography, lvl=level.
@@ -70,6 +71,11 @@ OBJECTIVE_TEMPLATES: dict[str, list[tuple[str, str]]] = {
         ("research:positions", "postgraduate research positions in {field} {geo}"),
     ],
     "degree_program": [
+        ("degree:programs", "{level} degree programs in {field} {geo}"),
+        ("degree:admissions", "university {level} admissions in {field} {geo}"),
+        ("degree:opportunities", "university {level} degree opportunities {field} {geo}"),
+    ],
+    "degree_program_funded": [
         ("degree:funded", "fully funded {level} programs in {field} {geo}"),
         ("degree:assistantships", "{level} degree assistantships in {field} {geo}"),
         ("degree:admissions", "graduate admissions with funding {field} {geo}"),
@@ -224,8 +230,15 @@ class QueryGenerator:
         ):
             comp = "fully funded"
 
-        # Lookup template family
-        family = OBJECTIVE_TEMPLATES.get(obj.type, OBJECTIVE_TEMPLATES["other"])
+        # Lookup template family (conditional funded-graduate family for degree_program)
+        if obj.type == "degree_program" and has_funded_graduate_intent(
+            obj,
+            funding_requirement=intent.funding_requirement,
+            target_degree=intent.target_degree,
+        ):
+            family = OBJECTIVE_TEMPLATES["degree_program_funded"]
+        else:
+            family = OBJECTIVE_TEMPLATES.get(obj.type, OBJECTIVE_TEMPLATES["other"])
 
         candidates: list[tuple[str, str]] = []
         for theme_suffix, tmpl in family:
