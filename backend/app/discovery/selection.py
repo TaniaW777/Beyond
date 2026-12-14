@@ -94,7 +94,14 @@ def select_for_verification(candidates: list[OpportunityCandidate], intent: Sear
             found_in_queries=c.found_in_queries,
             candidate_type=c.opportunity_type,
         )
-        if active_objs and is_wrong_type(cand_type, active_objs):
+        cand_text = f"{c.name} {c.raw_details or ''} {c.compensation_text or ''}"
+        if active_objs and is_wrong_type(
+            cand_type,
+            active_objs,
+            funding_requirement=intent.funding_requirement,
+            target_degree=intent.target_degree,
+            candidate_text=cand_text,
+        ):
             excluded_wrong_type += 1
             c.excluded_reason = "wrong_type"   # kept for diagnostics only, never shown
             if c.candidate_id:
@@ -130,7 +137,15 @@ def select_for_verification(candidates: list[OpportunityCandidate], intent: Sear
                     found_in_queries=c.found_in_queries,
                     candidate_type=c.opportunity_type,
                 )
-                if is_type_compatible(c_type, obj.type):
+                cand_text = f"{c.name} {c.raw_details or ''} {c.compensation_text or ''}"
+                if is_type_compatible(
+                    c_type,
+                    obj.type,
+                    objective=obj,
+                    funding_requirement=intent.funding_requirement,
+                    target_degree=intent.target_degree,
+                    candidate_text=cand_text,
+                ):
                     h = host_of(c.url)
                     if per_host.get(h, 0) < MAX_PER_HOST:
                         chosen.append(c)

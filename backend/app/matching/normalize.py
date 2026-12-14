@@ -178,8 +178,9 @@ COMPATIBLE_TYPES: dict[str, set[str]] = {
 
 
 _TYPE_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("postdoc", "postdoctoral", "research assistant", "research fellow",
-      "phd position", "lab assistant"), "research_position"),
+    (("postdoc", "postdoctoral", "research assistantship", "teaching assistantship",
+      "graduate assistantship", "graduate research assistant", "graduate teaching assistant",
+      "research assistant", "research fellow", "phd position", "lab assistant"), "research_position"),
     (("fellowship", "fellowships"), "fellowship"),
     (("scholarship", "scholarships", "bursary", "bursaries", "tuition grant",
       "tuition grants"), "scholarship"),
@@ -242,7 +243,9 @@ def infer_opportunity_type(
                     return "fellowship"
                 if any(w in val for w in ("intern", "co op", "co-op", "trainee")):
                     return "internship"
-                if "research" in val and any(w in val for w in ("fellow", "assistant", "postdoc", "position")):
+                if "assistantship" in val or (
+                    "research" in val and any(w in val for w in ("fellow", "assistant", "postdoc", "position"))
+                ):
                     return "research_position"
                 if "part-time" in val or "part time" in val:
                     return "part_time_job"
@@ -294,16 +297,162 @@ def infer_opportunity_type(
     return None
 
 
-def is_type_compatible(cand_type: str | None, target_type: str) -> bool:
+_FUNDING_INTENT_RE = re.compile(
+    r"\b(?:full(?:y)?[- ]?fund(?:ed|ing)?|fund(?:ed|ing)|scholarship|scholarships|"
+    r"fellowship|fellowships|assistantship|assistantships|stipend|tuition waiver|financial aid)\b"
+)
+_SELF_FUNDED_RE = re.compile(r"\b(?:self[- ]?funded|unfunded|no funding needed)\b")
+_GRADUATE_LEVEL_RE = re.compile(
+    r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres|graduate|postgraduate|phd|doctoral|doctorate)\b"
+)
+_MASTERS_LEVEL_RE = re.compile(r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres)\b")
+_UNDERGRAD_LEVEL_RE = re.compile(r"\b(?:undergraduate|bachelor|bachelors|bachelor s|bsc|b sc|high school)\b")
+
+
+def degree_program_funding_intent(
+    objective: Any = None,
+    *,
+    funding_requirement: str | None = None,
+    target_degree: str | None = None,
+) -> tuple[bool, bool, bool]:
+    """Return (has_funding_intent, seeks_graduate, seeks_masters) for a degree_program objective."""
+    req_text = norm_text(funding_requirement or "")
+    quote_text = norm_text(getattr(objective, "quote", None) or "")
+    comp_val = str(getattr(objective, "compensation", "") or "").lower()
+    combined_req = f"{req_text} {quote_text}".strip()
+    self_funded = bool(_SELF_FUNDED_RE.search(combined_req))
+    has_funding = (not self_funded) and (
+        comp_val == "paid" or bool(_FUNDING_INTENT_RE.search(combined_req))
+    )
+    lvl_text = norm_text(" ".join(filter(None, [
+        getattr(objective, "level", None) or "",
+        target_degree or "",
+        quote_text,
+    ])))
+    seeks_grad = bool(_GRADUATE_LEVEL_RE.search(lvl_text))
+    seeks_masters = bool(_MASTERS_LEVEL_RE.search(lvl_text))
+    undergrad_only = bool(_UNDERGRAD_LEVEL_RE.search(lvl_text)) and not seeks_grad
+    return has_funding, (seeks_grad and not undergrad_only), seeks_masters
+
+
+def has_funded_graduate_intent(
+    objective: Any = None,
+    *,
+    funding_requirement: str | None = None,
+    target_degree: str | None = None,
+) -> bool:
+    """True only when a degree_program objective has explicit graduate-level funding intent."""
+    has_funding, seeks_grad, _ = degree_program_funding_intent(
+        objective, funding_requirement=funding_requirement, target_degree=target_degree
+    )
+    return has_funding and seeks_grad
+
+
+def _is_funded_degree_candidate_compatible(
+    cand_type: str,
+    *,
+    seeks_masters: bool,
+    candidate_text: str,
+) -> bool:
+    """Conditional compatibility for funded graduate degree_program objectives.
+
+    Never makes degree_program globally compatible with all scholarships,
+    fellowships, or research employment; requires relevant graduate funding or
+    graduate assistantship evidence and excludes undergrad, travel-grant, and
+    unrelated research-job candidates.
+    """
+    if cand_type not in ("scholarship", "fellowship", "research_position"):
+        return False
+    ct = norm_text(candidate_text)
+    if not ct:
+        return False
+
+    # Exclude standalone travel/conference/equipment grants
+    if re.search(r"\b(?:travel grant|conference grant|conference travel|travel award|equipment grant)\b", ct):
+        return False
+
+    # Exclude undergraduate / bachelor / high-school-only funding
+    if _UNDERGRAD_LEVEL_RE.search(ct) and not _GRADUATE_LEVEL_RE.search(ct):
+        return False
+
+    # Exclude postdoctoral awards and explicit non-degree employment/internships
+    if re.search(r"\b(?:postdoc|postdoctoral|post doctoral)\b", ct):
+        return False
+    if re.search(
+        r"\b(?:full time job|full time position|full time employment|staff scientist|"
+        r"principal investigator|faculty position|lecturer|summer intern|internship|co op)\b",
+        ct,
+    ):
+        return False
+
+    # When seeking Master's specifically, reject PhD-only awards lacking Master's/graduate openness
+    if seeks_masters and re.search(r"\b(?:phd|doctoral|doctorate)\b", ct) and not re.search(
+        r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres|graduate|postgraduate)\b", ct
+    ):
+        return False
+
+    if cand_type in ("scholarship", "fellowship"):
+        if re.search(r"\btravel\b", ct) and not re.search(
+            r"\b(?:tuition|tuition waiver|living|full(?:y)?[- ]?fund(?:ed|ing)?|fee waiver)\b", ct
+        ):
+            return False
+        return bool(re.search(
+            r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres|graduate|postgraduate|degree|tuition)\b",
+            ct,
+        ))
+
+    # research_position: only explicit graduate assistantships (never unrelated research jobs)
+    has_assistantship = bool(re.search(
+        r"\b(?:graduate research assistant|graduate teaching assistant|graduate assistant|"
+        r"research assistantship|teaching assistantship|assistantship|gra|gta)\b",
+        ct,
+    ))
+    has_grad_context = bool(re.search(
+        r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres|graduate|postgraduate|degree|tuition|stipend)\b",
+        ct,
+    ))
+    is_unrelated_job = bool(re.search(
+        r"\b(?:full time|staff|employee|employment|salaried job|lab technician|industry researcher)\b",
+        ct,
+    ))
+    return has_assistantship and has_grad_context and not is_unrelated_job
+
+
+def is_type_compatible(
+    cand_type: str | None,
+    target_type: str,
+    *,
+    objective: Any = None,
+    funding_requirement: str | None = None,
+    target_degree: str | None = None,
+    candidate_text: str = "",
+) -> bool:
     """Return True if cand_type is compatible with target_type."""
     if not cand_type or cand_type == "other" or target_type == "other":
         return True
     if cand_type == target_type:
         return True
-    return cand_type in COMPATIBLE_TYPES.get(target_type, set())
+    if cand_type in COMPATIBLE_TYPES.get(target_type, set()):
+        return True
+    if target_type == "degree_program" and candidate_text:
+        has_funding, seeks_grad, seeks_masters = degree_program_funding_intent(
+            objective, funding_requirement=funding_requirement, target_degree=target_degree
+        )
+        if has_funding and seeks_grad:
+            return _is_funded_degree_candidate_compatible(
+                cand_type, seeks_masters=seeks_masters, candidate_text=candidate_text
+            )
+    return False
 
 
-def is_wrong_type(cand_type: str | None, active_objectives: list) -> bool:
+def is_wrong_type(
+    cand_type: str | None,
+    active_objectives: list,
+    *,
+    funding_requirement: str | None = None,
+    target_degree: str | None = None,
+    candidate_text: str = "",
+) -> bool:
     """Return True if cand_type is established and strictly contradicts all active objectives."""
     if not active_objectives or cand_type is None:
         return False
@@ -311,6 +460,13 @@ def is_wrong_type(cand_type: str | None, active_objectives: list) -> bool:
         return False
     for o in active_objectives:
         otype = getattr(o, "type", "")
-        if is_type_compatible(cand_type, otype):
+        if is_type_compatible(
+            cand_type,
+            otype,
+            objective=o,
+            funding_requirement=funding_requirement,
+            target_degree=target_degree,
+            candidate_text=candidate_text,
+        ):
             return False
     return True

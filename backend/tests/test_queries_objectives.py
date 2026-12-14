@@ -299,3 +299,26 @@ def test_funding_requirement_retains_fully_funded_for_academic_funding_objective
     )
     queries = QueryGenerator(max_queries=4).generate(intent)
     assert any("fully funded" in q["query"].lower() for q in queries)
+
+
+def test_unfunded_degree_program_does_not_inject_fully_funded_or_assistantship_queries():
+    obj = Objective(
+        id="o1",
+        type="degree_program",
+        field="computer science",
+        level="Master's",
+        compensation="unknown",
+        horizon="now",
+        quote="Master's degree in computer science",
+        source_fields=["immediate_priority"],
+    )
+    intent = SearchIntent(
+        primary_goal="Master's degree in computer science",
+        target_fields=["computer science"],
+        funding_requirement=None,
+        objectives=[obj],
+    )
+    queries = QueryGenerator(max_queries=4).generate(intent)
+    assert len(queries) >= 1
+    assert all("fully funded" not in q["query"].lower() for q in queries)
+    assert all("assistantship" not in q["query"].lower() for q in queries)

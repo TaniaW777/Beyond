@@ -12,14 +12,17 @@ DQ4: Robust candidate extraction using extraction.extract_candidates.
 from __future__ import annotations
 
 import json
+import logging
+import math
 import re
 import socket
 import time
 import urllib.error
 import urllib.request
-from typing import Optional
+from typing import Any, Optional
 
 from .. import limits
+from ..llm._dq9_meter import capture_q8_structure, reserve_groq_call
 from ..schemas import OpportunityCandidate
 from .base import (
     DiscoveryProvider,
@@ -36,7 +39,60 @@ from .base import (
     SearchQuotaExhaustedError,
     SharedSearchBudgetExhaustedError,
 )
-from .extraction import extract_candidates
+from .extraction import extract_candidates, extract_candidates_from_groq_response
+
+logger = logging.getLogger(__name__)
+_SAFE_TOKEN_RE = re.compile(r"[^a-zA-Z0-9_.\-]")
+_DURATION_UNITS = {
+    "ms": 0.001,
+    "s": 1.0,
+    "m": 60.0,
+    "h": 3600.0,
+    "d": 86400.0,
+}
+_DURATION_WHOLE_RE = re.compile(r"^(?:\d+(?:\.\d+)?\s*(?:ms|h|m|s|d)\s*)+$", re.IGNORECASE)
+_DURATION_PART_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|h|m|s|d)", re.IGNORECASE)
+_BODY_RETRY_RE = re.compile(
+    r"try again in\s+(\d+(?:\.\d+)?(?:\s*(?:ms|h|m|s|d))(?:\s*\d+(?:\.\d+)?\s*(?:ms|h|m|s|d))*)",
+    re.IGNORECASE,
+)
+
+
+def parse_retry_duration_seconds(value: Any) -> Optional[float]:
+    """Parse plain numbers or compound duration strings (e.g. '1m12s', '250ms') into seconds."""
+    if value is None:
+        return None
+    s = str(value).strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+(?:\.\d+)?", s):
+        num = float(s)
+        return num if math.isfinite(num) and num >= 0 else None
+    if not _DURATION_WHOLE_RE.fullmatch(s):
+        return None
+    total = 0.0
+    for amount_str, unit in _DURATION_PART_RE.findall(s):
+        total += float(amount_str) * _DURATION_UNITS[unit.lower()]
+    return round(total, 6) if math.isfinite(total) and total >= 0 else None
+
+
+def _sanitize_error_tag(value: Any, max_len: int = 64) -> Optional[str]:
+    """Return a concise safe ASCII identifier for HTTP error type/code logging."""
+    if not isinstance(value, str):
+        return None
+    cleaned = _SAFE_TOKEN_RE.sub("", value.strip())[:max_len]
+    return cleaned or None
+
+
+def _read_http_error_text(err: urllib.error.HTTPError, max_bytes: int = 8192) -> str:
+    """Safely read up to max_bytes from an HTTPError body without raising."""
+    try:
+        raw = err.read(max_bytes)
+        if not raw:
+            return ""
+        return raw.decode("utf-8", errors="replace")
+    except Exception:
+        return ""
 
 _API_URL = "https://api.groq.com/openai/v1/chat/completions"
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeyondApp/0.1"
@@ -79,6 +135,8 @@ class GroqSearchProvider(DiscoveryProvider):
         self.total_retry_time_s: float = 0.0
         self.last_retry_count: int = 0
         self.last_retry_after_s: Optional[float] = None
+        self.last_bad_request_info: Optional[dict[str, Optional[str]]] = None
+        self.last_rate_limit_info: Optional[dict[str, Any]] = None
 
     @property
     def budget(self) -> "limits.SearchBudget":
@@ -102,46 +160,122 @@ class GroqSearchProvider(DiscoveryProvider):
         return extract_candidates(text, default_source="live_search", default_via=self.name)
 
     def _parse_retry_wait(self, err: urllib.error.HTTPError) -> Optional[float]:
-        """Extract requested wait in seconds from Retry-After header or response body.
+        """Extract requested wait in seconds from Retry-After header, reset headers, or body.
         Returns None if no wait was specified or could not be parsed."""
-        # 1. Retry-After header
+        # 1. Retry-After and rate-limit reset headers (plain float or compound e.g. '1m12s')
         if err.headers:
             header_val = err.headers.get("Retry-After")
-            if header_val:
-                try:
-                    return float(header_val.strip())
-                except ValueError:
-                    pass
+            parsed = parse_retry_duration_seconds(header_val)
+            if parsed is not None:
+                return parsed
 
             for h in ("x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"):
                 val = err.headers.get(h)
-                if val:
-                    m = re.search(r"(\d+(?:\.\d+)?)", val)
-                    if m:
-                        try:
-                            return float(m.group(1))
-                        except ValueError:
-                            pass
+                parsed = parse_retry_duration_seconds(val)
+                if parsed is not None:
+                    return parsed
 
-        # 2. Error body text (e.g. 'Please try again in 3.5s')
-        try:
-            body = err.read()
-            if body:
-                text = body.decode("utf-8", errors="replace")
-                m = re.search(r"try again in (\d+(?:\.\d+)?)s", text, re.IGNORECASE)
-                if m:
-                    return float(m.group(1))
-        except Exception:
-            pass
+        # 2. Error body text (e.g. 'Please try again in 3.5s' or '1m12s')
+        text = _read_http_error_text(err)
+        if text:
+            m = _BODY_RETRY_RE.search(text)
+            if m:
+                parsed = parse_retry_duration_seconds(m.group(1))
+                if parsed is not None:
+                    return parsed
 
         return None
+
+    def _safe_rate_limit_meta(
+        self,
+        err: urllib.error.HTTPError,
+        requested_wait: Optional[float],
+        will_retry: bool,
+    ) -> dict[str, Any]:
+        """Collect safe numeric rate-limit metadata without logging credentials or raw bodies."""
+        def _safe_int_hdr(name: str) -> Optional[int]:
+            if not err.headers:
+                return None
+            val = err.headers.get(name)
+            if isinstance(val, (int, float)):
+                return int(val)
+            if isinstance(val, str) and val.strip().isdigit():
+                return int(val.strip())
+            return None
+
+        meta = {
+            "requested_wait_s": requested_wait,
+            "will_retry": will_retry,
+            "remaining_requests": _safe_int_hdr("x-ratelimit-remaining-requests"),
+            "remaining_tokens": _safe_int_hdr("x-ratelimit-remaining-tokens"),
+            "limit_requests": _safe_int_hdr("x-ratelimit-limit-requests"),
+            "limit_tokens": _safe_int_hdr("x-ratelimit-limit-tokens"),
+        }
+        self.last_rate_limit_info = meta
+        logger.warning(
+            "groq_search http_429 model=%s wait_s=%s will_retry=%s req_rem=%s tok_rem=%s",
+            self.model,
+            requested_wait,
+            will_retry,
+            meta["remaining_requests"],
+            meta["remaining_tokens"],
+        )
+        return meta
+
+    def _extract_safe_http_400_info(self, e: urllib.error.HTTPError) -> dict[str, Optional[str]]:
+        """Safely inspect HTTP 400 JSON for type/code only (never log raw bodies or queries)."""
+        err_type: Optional[str] = None
+        err_code: Optional[str] = None
+        text = _read_http_error_text(e)
+        if text:
+            try:
+                payload = json.loads(text)
+                if isinstance(payload, dict):
+                    err_obj = payload.get("error") if isinstance(payload.get("error"), dict) else payload
+                    err_type = _sanitize_error_tag(err_obj.get("type"))
+                    err_code = _sanitize_error_tag(err_obj.get("code"))
+            except Exception:
+                pass
+
+        type_l = (err_type or "").lower()
+        code_l = (err_code or "").lower()
+        if "tool" in code_l or "tool" in type_l or "function" in code_l:
+            kind = "tool_execution"
+        elif type_l == "invalid_request_error" or any(
+            k in code_l for k in ("schema", "invalid", "validation", "json")
+        ):
+            kind = "schema_validation"
+        else:
+            kind = "bad_request"
+
+        info = {"kind": kind, "error_type": err_type, "error_code": err_code}
+        self.last_bad_request_info = info
+        logger.warning(
+            "groq_search http_400 kind=%s type=%s code=%s model=%s",
+            kind,
+            err_type or "unknown",
+            err_code or "unknown",
+            self.model,
+        )
+        return info
 
     def _classify_http_error(self, e: urllib.error.HTTPError) -> None:
         """Classify HTTP status codes into specific typed discovery errors."""
         code = e.code
         reason = getattr(e, "reason", "")
         if code == 400:
-            raise ProviderBadRequestError(f"groq search HTTP 400: {reason}")
+            info = self._extract_safe_http_400_info(e)
+            detail = (
+                f"groq search HTTP 400 ({info['kind']}): "
+                f"type={info['error_type'] or 'unknown'}, "
+                f"code={info['error_code'] or 'unknown'}"
+            )
+            raise ProviderBadRequestError(
+                detail,
+                error_type=info["error_type"],
+                error_code=info["error_code"],
+                failure_kind=info["kind"],
+            )
         if code in (401, 403):
             raise ProviderAuthError(f"groq search HTTP {code}: {reason}", http_status=code)
         if code == 404:
@@ -162,12 +296,21 @@ class GroqSearchProvider(DiscoveryProvider):
     def _execute_request(self, req: urllib.request.Request, timeout: int = 240) -> dict:
         """Executes a single HTTP request within the shared search concurrency slot."""
         with limits.get_slots().hold("search"):
+            reserve_groq_call(
+                "browser_search",
+                self.model,
+                ceiling_error=SharedSearchBudgetExhaustedError(
+                    "DQ9 live call ceiling reached"
+                ),
+            )
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
                 try:
-                    return json.loads(raw.decode("utf-8"))
+                    data = json.loads(raw.decode("utf-8"))
                 except Exception as ex:
                     raise ProviderResponseError(f"malformed JSON from provider: {ex}")
+                capture_q8_structure(data)
+                return data
 
     def discover(self, query: str, *, max_results: int = 8,
                  objective_hint: Optional[dict] = None) -> DiscoveryResult:
@@ -198,6 +341,8 @@ class GroqSearchProvider(DiscoveryProvider):
 
         self.last_retry_count = 0
         self.last_retry_after_s = None
+        self.last_bad_request_info = None
+        self.last_rate_limit_info = None
         data: Optional[dict] = None
 
         try:
@@ -206,15 +351,17 @@ class GroqSearchProvider(DiscoveryProvider):
             if e.code == 429:
                 # Bounded 429 retry: at most once, requested wait <= 10s, total run retry <= 20s
                 requested_wait = self._parse_retry_wait(e)
-                if (
+                self.last_retry_after_s = requested_wait
+                will_retry = (
                     requested_wait is not None
                     and requested_wait <= self.max_retry_wait_s
                     and (self.total_retry_time_s + requested_wait) <= self.max_total_retry_time_s
-                ):
+                )
+                self._safe_rate_limit_meta(e, requested_wait, will_retry)
+                if will_retry:
                     time.sleep(requested_wait)
                     self.total_retry_time_s += requested_wait
                     self.last_retry_count = 1
-                    self.last_retry_after_s = requested_wait
                     try:
                         data = self._execute_request(req)
                     except urllib.error.HTTPError as e2:
@@ -252,10 +399,24 @@ class GroqSearchProvider(DiscoveryProvider):
         if data is None:
             raise ProviderResponseError("empty or unparseable response from provider")
 
-        text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+        message = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+        if not isinstance(message, dict):
+            message = {}
+        text = message.get("content", "") or ""
+        executed_tools = message.get("executed_tools")
+        candidates = (
+            extract_candidates_from_groq_response(
+                data,
+                default_source="live_search",
+                default_via=self.name,
+                text_extractor=self._extract_candidates,
+            )
+            if executed_tools is not None
+            else self._extract_candidates(text)
+        )
         spent = (data.get("usage") or {}).get("total_tokens", 0)
         self.budget.record(spent)
         return DiscoveryResult(
-            candidates=self._extract_candidates(text)[:max_results],
+            candidates=candidates[:max_results],
             live_search_used=True, degraded=False,
             provider=self.name, tokens_spent=spent)

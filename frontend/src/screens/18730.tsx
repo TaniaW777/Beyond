@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react"
+
 const assetPathPrefix = "./assets"
 const imgBeyondWordmark = `${assetPathPrefix}/ad021.svg`
 const imgLogOut = `${assetPathPrefix}/c723e.svg`
@@ -7,7 +9,93 @@ const imgInfo = `${assetPathPrefix}/2e2a7.svg`
 const imgDownload = `${assetPathPrefix}/21360.svg`
 const imgArrowUpRight = `${assetPathPrefix}/d5a5d.svg`
 
+const GUIDE_SECTIONS = [
+  { id: "guide-section-profile", number: "01", title: "Review Strategic Profile Analysis" },
+  { id: "guide-section-opportunities", number: "02", title: "Explore up to 5 checked opportunities" },
+  { id: "guide-section-action-plan", number: "03", title: "Follow your Action Plan" },
+  { id: "guide-section-advisor", number: "04", title: "Ask your Strategic Advisor" },
+] as const
+
 export default function Component10YourOpportunityManagementGuide() {
+  const [activeSection, setActiveSection] = useState<string>(GUIDE_SECTIONS[0].id)
+  const manualLockUntilRef = useRef<number>(0)
+
+  useEffect(() => {
+    const targets = GUIDE_SECTIONS
+      .map((s) => document.getElementById(s.id))
+      .filter((el): el is HTMLElement => el !== null)
+    if (targets.length === 0) return
+
+    const syncFromScroll = () => {
+      if (Date.now() < manualLockUntilRef.current) return
+      const docHeight = document.documentElement.scrollHeight
+      if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+        setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+        return
+      }
+      if (window.scrollY < 48) {
+        setActiveSection(GUIDE_SECTIONS[0].id)
+        return
+      }
+      let current: string = GUIDE_SECTIONS[0].id
+      for (const el of targets) {
+        if (el.getBoundingClientRect().top <= 160) {
+          current = el.id
+        }
+      }
+      setActiveSection(current)
+    }
+
+    let observer: IntersectionObserver | null = null
+    const visible = new Set<string>()
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) visible.add(entry.target.id)
+            else visible.delete(entry.target.id)
+          }
+          if (Date.now() < manualLockUntilRef.current) return
+          const docHeight = document.documentElement.scrollHeight
+          if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+            setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+            return
+          }
+          const next = GUIDE_SECTIONS.find((s) => visible.has(s.id))
+          if (next) setActiveSection(next.id)
+        },
+        { rootMargin: "-15% 0px -65% 0px", threshold: 0 },
+      )
+      for (const el of targets) observer.observe(el)
+    }
+
+    const onScroll = () => {
+      if (!observer) {
+        syncFromScroll()
+        return
+      }
+      if (Date.now() < manualLockUntilRef.current) return
+      const docHeight = document.documentElement.scrollHeight
+      if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+        setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+      } else if (window.scrollY < 48) {
+        setActiveSection(GUIDE_SECTIONS[0].id)
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [])
+
+  const scrollToSection = (id: string) => {
+    setActiveSection(id)
+    manualLockUntilRef.current = Date.now() + 600
+    document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }
+
   return (
     <div
       className="bg-white content-stretch flex flex-col items-start relative size-full"
@@ -98,6 +186,7 @@ export default function Component10YourOpportunityManagementGuide() {
         <p
           className="font-['Inter:Medium'] font-medium relative shrink text-black"
           data-node-id="27:18743"
+          hidden
         >
           Illustrative session · Maya Rao, fictional student
         </p>
@@ -228,9 +317,8 @@ export default function Component10YourOpportunityManagementGuide() {
               className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] max-w-[950px] min-w-0 not-italic relative shrink text-[#62625a] text-[17px] w-full"
               data-node-id="27:18764"
             >
-              Five simple ways to use the reports thoughtfully — and keep the
-              final decisions in your hands. No account, permanent profile or
-              personal workspace required.
+              Four steps to read your reports thoughtfully — and keep the final
+              decisions in your hands.
             </p>
           </div>
         </div>
@@ -240,7 +328,7 @@ export default function Component10YourOpportunityManagementGuide() {
           data-name="Report reading layout"
         >
           <div
-            className="content-stretch flex flex-col gap-3 sm:gap-[22px] items-start overflow-visible pt-[8px] relative shrink w-full lg:w-[252px]"
+            className="content-stretch flex flex-col gap-3 sm:gap-[22px] items-start overflow-visible pt-[8px] relative lg:sticky lg:top-[28px] lg:self-start lg:max-h-[calc(100vh-56px)] lg:overflow-y-auto shrink w-full lg:w-[252px]"
             data-node-id="27:18766"
             data-name="Report contents"
           >
@@ -250,60 +338,39 @@ export default function Component10YourOpportunityManagementGuide() {
             >
               IN THIS REPORT
             </p>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18768"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18769"
-              >
-                01
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18770"
-              >
-                Review Strategic Profile Analysis
-              </p>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18771"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18772"
-              >
-                02
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18773"
-              >
-                Explore up to 5 checked opportunities
-              </p>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18774"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18775"
-              >
-                03
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18776"
-              >
-                Follow your Action Plan
-              </p>
-            </div>
+            {GUIDE_SECTIONS.slice(0, 3).map((section) => {
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => scrollToSection(section.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  data-target-id={section.id}
+                  className="[word-break:break-word] bg-transparent border-0 p-0 text-left content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-visible relative shrink w-full cursor-pointer transition-colors group"
+                  data-name="Contents entry"
+                >
+                  <span
+                    className={`leading-[normal] relative shrink text-[12px] w-[22px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                  >
+                    {section.number}
+                  </span>
+                  <span
+                    className={`flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                  >
+                    {section.title}
+                  </span>
+                </button>
+              )
+            })}
             <div
               className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
               data-node-id="27:18777"
@@ -323,24 +390,43 @@ export default function Component10YourOpportunityManagementGuide() {
                 Generate or refresh Weekly Mission on demand
               </p>
             </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18780"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18781"
-              >
-                04
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18782"
-              >
-                Ask your Strategic Advisor
-              </p>
-            </div>
+            {(() => {
+              const section = GUIDE_SECTIONS[3]
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => scrollToSection(section.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  data-target-id={section.id}
+                  data-node-id="27:18780"
+                  className="[word-break:break-word] bg-transparent border-0 p-0 text-left content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-visible relative shrink w-full cursor-pointer transition-colors group"
+                  data-name="Contents entry"
+                >
+                  <span
+                    className={`leading-[normal] relative shrink text-[12px] w-[22px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                    data-node-id="27:18781"
+                  >
+                    {section.number}
+                  </span>
+                  <span
+                    className={`flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                    data-node-id="27:18782"
+                  >
+                    {section.title}
+                  </span>
+                </button>
+              )
+            })()}
             <div
               className="bg-[#e4e3dc] h-px relative shrink w-full"
               data-node-id="27:18783"
@@ -350,8 +436,8 @@ export default function Component10YourOpportunityManagementGuide() {
               className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-0 not-italic relative shrink text-[#62625a] text-[13px] w-full"
               data-node-id="27:18784"
             >
-              Based on this session’s five inputs. Guidance, not an admissions
-              decision. Edit inputs to change direction.
+              Based on your four session inputs. Guidance, not an admissions
+              decision.
             </p>
             <div
               className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center flex-wrap justify-center overflow-visible px-3 sm:px-[22px] relative rounded-[100px] shrink"
@@ -397,9 +483,9 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18791"
               >
-                Beyond connects your story, field, long-term goals, immediate
-                priority and optional CV into a set of strategy reports. You
-                choose what to explore, what to verify and when to move forward.
+                Beyond connects your story, primary field, career goals, and
+                immediate priority into a clear set of strategy reports. You
+                choose what to explore, verify, and act on next.
               </p>
               <p
                 className="font-['Lora:Italic'] font-normal italic leading-[normal] relative shrink text-[#62625a] text-[18px] w-full"
@@ -409,7 +495,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </p>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-profile"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18793"
               data-name="Review Strategic Profile Analysis"
             >
@@ -435,11 +522,9 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18797"
               >
-                Begin with your strengths, evidence and open questions. The name
-                “Strategic Profile Analysis” describes this report — it does not
-                create a permanent profile. Read the full ten sections,
-                especially the academic, global-readiness and critical-gaps
-                discussions. Guidance is not an admissions decision.
+                Begin with your strengths, supporting evidence, and open
+                questions across the ten profile sections — especially academic
+                readiness, global fit, and critical gaps.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -450,22 +535,22 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Semi_Bold'] font-semibold leading-[1.4] relative shrink text-[16px] text-black w-full"
                   data-node-id="27:18799"
                 >
-                  For Maya’s fictional example
+                  Read missing evidence as a checklist, not a rejection
                 </p>
                 <p
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18800"
                 >
-                  Python, scikit-learn, a small flood-risk project and peer
-                  mentoring are the starting evidence. English-language
-                  eligibility, transcript alignment and research experience
-                  remain unestablished. Use those unknowns to plan checks, not
-                  to judge her potential.
+                  Unestablished details — such as language scores, transcript
+                  alignment, or research depth — show where your inputs need
+                  clarification or follow-up. Use those unknowns to plan what to
+                  verify next.
                 </p>
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-opportunities"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18801"
               data-name="Explore 10–15 recommendations"
             >
@@ -491,11 +576,11 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18805"
               >
-                The scout report shows up to 5 opportunities, each checked
-                against its source. Begin with two or three compatible choices
-                rather than the most famous names. Open the detail view to
-                understand competitive strengths, concerns, application tips,
-                funding, deadlines and the official source.
+                The scout report reviews up to 5 opportunities against source
+                pages. Start with two or three strong matches rather than the
+                most famous names, and open each detail view for strengths,
+                concerns, application tips, funding, deadlines, and the official
+                source.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -512,11 +597,10 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18808"
                 >
-                  An 88/100 compatibility score is an illustrative estimate of
-                  alignment with the stated priority, field and experience. It
-                  is not an 88% chance of admission, a verified eligibility
-                  result or a global percentile. A high score cannot resolve an
-                  unknown prerequisite or funding gap.
+                  A high compatibility score estimates alignment with your
+                  stated priority, field, and experience. It is not an admission
+                  probability or percentile, and it cannot resolve an unknown
+                  prerequisite or funding gap.
                 </p>
               </div>
               <div
@@ -534,17 +618,17 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18811"
                 >
-                  Use the provider’s current official pages to check
-                  degree-entry rules, nationality or residency restrictions,
-                  language evidence, all costs, scholarship conditions and
-                  deadlines. “To verify” means no official source is identified.
-                  Do not treat an illustrative lead as a live opportunity.
-                  Session shortlists disappear when access to the session ends.
+                  Confirm degree-entry rules, citizenship or residency
+                  restrictions, language evidence, costs, funding terms, and
+                  deadlines directly on the provider’s official site. Items
+                  marked “To verify” have no identified official source and
+                  require manual confirmation.
                 </p>
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-action-plan"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18812"
               data-name="Follow your 6–12-month Action Plan"
             >
@@ -570,12 +654,10 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18816"
               >
-                Use the action plan’s next-30-days and 3–6-month steps to
-                connect long-term goals with achievable preparation. Start with
-                requirements, then strengthen the CV, statements, references and
-                portfolio. Let verified provider cycles determine when to apply.
-                The plan’s success metrics are reflection points, not promised
-                admissions outcomes.
+                Use the 30-day and 3–6-month steps to turn long-term goals into
+                realistic preparation. Confirm entry requirements first, then
+                strengthen your CV, statements, references, and portfolio around
+                verified provider cycles.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -586,17 +668,16 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Semi_Bold'] font-semibold leading-[1.4] relative shrink text-[16px] text-black w-full"
                   data-node-id="27:18818"
                 >
-                  Make evidence more useful, not just more numerous
+                  Focus on relevant proof, not extra volume
                 </p>
                 <p
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18819"
                 >
-                  For Maya, a reproducible flood-risk case study and mentor
-                  feedback are more relevant than adding unrelated certificates.
-                  Keep individual contributions and model limitations clear. Any
-                  checkmarks in the report are current-session aids, not
-                  permanent task tracking.
+                  One well-documented project, research sample, or mentor review
+                  tied to your goal carries more weight than unrelated
+                  certificates. Keep your individual contributions and current
+                  limitations clear.
                 </p>
               </div>
             </div>
@@ -659,7 +740,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-advisor"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18828"
               data-name="Ask your Strategic Advisor"
             >
@@ -685,12 +767,11 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18832"
               >
-                Ask about specific opportunities, how to explain your story,
-                what evidence to develop or which action to take first. The
-                advisor can use your inputs, analysis, scout report and action
-                plan from this session. It does not have a
-                fresh web-search tool and cannot confirm a new deadline or
-                opening in chat.
+                Ask how to frame your story, which gap to address first, or how
+                specific opportunities compare. The advisor uses your inputs,
+                analysis, scout report, and action plan from this session — it
+                does not run live web searches and cannot confirm new deadlines
+                in chat.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -707,11 +788,8 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18835"
                 >
-                  Use official sources or an on-demand report refresh to check
-                  current details. Use the advisor to think through what those
-                  requirements mean for your situation. There is no
-                  cross-session conversation history and no account menu to
-                  return to later.
+                  Confirm live details on official provider pages, and use the
+                  advisor to weigh trade-offs and plan your next move.
                 </p>
               </div>
             </div>
@@ -736,10 +814,10 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18839"
               >
-                Edit the same five inputs within this session. Changing a story,
-                CV, field, goals or immediate priority makes downstream guidance
-                out of date. Old reports should never appear fresh or continue
-                to guide a contradictory priority.
+                Update your four session inputs whenever your direction shifts.
+                Downstream reports remain tied to earlier inputs until
+                regenerated in sequence so outdated priorities never steer new
+                decisions:
               </p>
               <div
                 className="[word-break:break-word] bg-[#f7f6f1] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-visible p-[22px] relative rounded-[16px] shrink w-full"
@@ -757,9 +835,9 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[13px] w-full"
                   data-node-id="27:18842"
                 >
-                  Regenerate in this order. Then use the refreshed reports in
-                  the advisor. Any previous shortlist choices need checking
-                  against the changed inputs.
+                  Regenerate in this order, then use the refreshed reports in
+                  the advisor and re-check shortlist priorities against your
+                  updated goals.
                 </p>
               </div>
             </div>
@@ -811,20 +889,13 @@ export default function Component10YourOpportunityManagementGuide() {
                     className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[13px] w-full"
                     data-node-id="27:18850"
                   >
-                    Leaving or clearing ends access to these inputs, reports,
-                    shortlist and chat. Nothing automatically carries over to
-                    another visit. There is no account to recover them from.
+                    Beyond does not store accounts or export your reports. Copy
+                    any findings, links, or chat notes you want to keep before
+                    closing or clicking End session — leaving clears access
+                    for this visit.
                   </p>
                 </div>
               </div>
-              <p
-                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-0 not-italic relative shrink text-[#292925] text-[15px] w-full"
-                data-node-id="27:18851"
-              >
-                Copy anything you want to keep before ending. Beyond doesn’t
-                save or export your reports, and nothing carries over to another
-                visit.
-              </p>
               <div
                 className="content-stretch flex gap-[12px] items-start flex-wrap overflow-visible relative shrink"
                 data-node-id="27:18852"

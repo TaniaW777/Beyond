@@ -454,3 +454,169 @@ def test_objective_ids_are_attributed_when_provider_does_not_supply_them():
     assert candidate.objective_ids == ["o7"]
     assert candidate.found_in_queries == ["scholarship:funded"]
     assert result.query_runs[0].objective_id == "o7"
+
+
+# --- HTTP 400 safe structured diagnostics & HTTP 429 compound duration / wait observability ---
+
+
+def test_http_400_structured_tool_execution_logged_safely_without_retry(caplog):
+    import logging
+
+    provider = GroqSearchProvider("gsk_secret_should_never_log")
+    err_body = json.dumps({
+        "error": {
+            "message": "sensitive user query text leaked in message",
+            "type": "invalid_request_error",
+            "code": "tool_use_failed",
+            "failed_generation": "raw sensitive tool call",
+        }
+    }).encode("utf-8")
+    err_400 = _make_http_error(400, "Bad Request", body=err_body)
+
+    with caplog.at_level(logging.WARNING, logger="backend.app.discovery.groq_search"):
+        with patch.object(provider, "_execute_request", side_effect=err_400) as mock_exec:
+            with patch("time.sleep") as mock_sleep:
+                with pytest.raises(ProviderBadRequestError) as exc_info:
+                    provider.discover("my secret private query")
+
+    assert mock_exec.call_count == 1
+    mock_sleep.assert_not_called()
+    assert exc_info.value.http_status == 400
+    assert exc_info.value.error_category == "bad_request"
+    assert exc_info.value.failure_kind == "tool_execution"
+    assert exc_info.value.error_type == "invalid_request_error"
+    assert exc_info.value.error_code == "tool_use_failed"
+    assert provider.last_bad_request_info == {
+        "kind": "tool_execution",
+        "error_type": "invalid_request_error",
+        "error_code": "tool_use_failed",
+    }
+
+    log_blob = "\n".join(r.getMessage() for r in caplog.records)
+    assert "kind=tool_execution" in log_blob
+    assert "type=invalid_request_error" in log_blob
+    assert "code=tool_use_failed" in log_blob
+    assert "sensitive user query text" not in log_blob
+    assert "raw sensitive tool call" not in log_blob
+    assert "my secret private query" not in log_blob
+    assert "gsk_secret_should_never_log" not in log_blob
+
+
+def test_http_400_schema_validation_malformed_and_missing_fields(caplog):
+    import logging
+
+    provider = GroqSearchProvider("gsk_secret_key")
+
+    # 1. Schema validation error
+    schema_body = json.dumps({
+        "error": {
+            "message": "raw schema error detail",
+            "type": "invalid_request_error",
+            "code": "json_validate_failed",
+        }
+    }).encode("utf-8")
+    err_schema = _make_http_error(400, "Bad Request", body=schema_body)
+    with patch.object(provider, "_execute_request", side_effect=err_schema):
+        with pytest.raises(ProviderBadRequestError) as exc_schema:
+            provider.discover("q")
+    assert exc_schema.value.failure_kind == "schema_validation"
+    assert exc_schema.value.error_code == "json_validate_failed"
+    assert "raw schema error detail" not in str(exc_schema.value)
+
+    # 2. Malformed JSON body
+    err_malformed = _make_http_error(400, "Bad Request", body=b"{not-valid-json raw-secret-query")
+    with caplog.at_level(logging.WARNING, logger="backend.app.discovery.groq_search"):
+        with patch.object(provider, "_execute_request", side_effect=err_malformed):
+            with pytest.raises(ProviderBadRequestError) as exc_malformed:
+                provider.discover("q")
+    assert exc_malformed.value.failure_kind == "bad_request"
+    assert exc_malformed.value.error_type is None
+    assert exc_malformed.value.error_code is None
+    assert "raw-secret-query" not in "\n".join(r.getMessage() for r in caplog.records)
+
+    # 3. Valid JSON with missing error fields
+    err_empty_json = _make_http_error(400, "Bad Request", body=b"{}")
+    with patch.object(provider, "_execute_request", side_effect=err_empty_json):
+        with pytest.raises(ProviderBadRequestError) as exc_empty:
+            provider.discover("q")
+    assert exc_empty.value.failure_kind == "bad_request"
+    assert exc_empty.value.error_type is None
+
+
+@pytest.mark.parametrize(
+    ("header_val", "expected_seconds"),
+    [
+        ("12", 12.0),
+        ("3.5", 3.5),
+        ("15s", 15.0),
+        ("250ms", 0.25),
+        ("1m12s", 72.0),
+        ("1m 12.5s", 72.5),
+        ("1h2m3.5s", 3723.5),
+        ("", None),
+        ("soon", None),
+        ("invalid1m", None),
+    ],
+)
+def test_parse_retry_wait_numeric_compound_and_malformed(header_val, expected_seconds):
+    provider = GroqSearchProvider("test_key")
+    err = _make_http_error(429, "Rate Limited", headers={"x-ratelimit-reset-requests": header_val})
+    assert provider._parse_retry_wait(err) == expected_seconds
+
+
+def test_parse_retry_wait_compound_from_body_and_missing():
+    provider = GroqSearchProvider("test_key")
+    err_body = _make_http_error(
+        429,
+        "Rate Limited",
+        headers={},
+        body=b'{"error":{"message":"Please try again in 1m12s."}}',
+    )
+    assert provider._parse_retry_wait(err_body) == 72.0
+
+    err_missing = _make_http_error(429, "Rate Limited", headers={}, body=b"")
+    assert provider._parse_retry_wait(err_missing) is None
+
+
+def test_http_429_above_threshold_compound_wait_is_recorded_without_retry(caplog):
+    import logging
+
+    provider = GroqSearchProvider("gsk_secret_token")
+    err_429 = _make_http_error(
+        429,
+        "Too Many Requests",
+        headers={
+            "x-ratelimit-reset-tokens": "1m12s",
+            "x-ratelimit-remaining-requests": "28",
+            "x-ratelimit-remaining-tokens": "120",
+            "Authorization": "Bearer gsk_secret_token",
+        },
+        body=b"secret rate limit raw body should never log",
+    )
+
+    with caplog.at_level(logging.WARNING, logger="backend.app.discovery.groq_search"):
+        with patch.object(provider, "_execute_request", side_effect=err_429) as mock_exec:
+            with patch("time.sleep") as mock_sleep:
+                svc = DiscoveryService(primary=provider)
+                result = svc.discover_run([{"theme": "degree:funded", "query": "public", "objective_id": "o1"}])
+
+    assert mock_exec.call_count == 1
+    mock_sleep.assert_not_called()
+    assert provider.last_retry_count == 0
+    assert provider.last_retry_after_s == 72.0
+    assert provider.last_rate_limit_info == {
+        "requested_wait_s": 72.0,
+        "will_retry": False,
+        "remaining_requests": 28,
+        "remaining_tokens": 120,
+        "limit_requests": None,
+        "limit_tokens": None,
+    }
+    assert result.query_runs[0].error_category == "rate_limited"
+    assert result.query_runs[0].retry_after_s == 72
+
+    log_blob = "\n".join(r.getMessage() for r in caplog.records)
+    assert "wait_s=72.0" in log_blob
+    assert "will_retry=False" in log_blob
+    assert "gsk_secret_token" not in log_blob
+    assert "secret rate limit raw body" not in log_blob

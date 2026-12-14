@@ -181,4 +181,82 @@ describe("Screen 10 Guide copy (spec §10 row 10)", () => {
     expect(currentLocation()).toBe("/start")
     expect(window.history.state).toBeDefined()
   })
+
+  it("removes fictional Maya Rao session label and outdated five-input/CV wording", async () => {
+    const { api } = fakeApi()
+    let container!: HTMLElement
+    await act(async () => { container = renderAt("/guide", api).container })
+
+    const sampleLabel = container.querySelector('[data-node-id="27:18743"]')!
+    expect(sampleLabel.hasAttribute("hidden")).toBe(true)
+
+    const visibleParts: string[] = []
+    const walk = (n: Node) => {
+      if (n instanceof HTMLElement && n.hasAttribute("hidden")) return
+      if (n.nodeType === Node.TEXT_NODE) visibleParts.push(n.textContent ?? "")
+      n.childNodes.forEach(walk)
+    }
+    walk(container)
+    const visibleText = visibleParts.join(" ").replace(/\s+/g, " ")
+    expect(visibleText).not.toContain("Maya")
+    expect(visibleText).not.toContain("Illustrative session")
+    expect(visibleText).not.toContain("five inputs")
+    expect(visibleText).not.toContain("optional CV")
+    expect(visibleText).not.toContain("Five simple ways")
+    expect(visibleText).toContain("Four steps to read your reports thoughtfully")
+  })
+
+  it("smooth-scrolls to the matching section and updates active TOC entry on click", async () => {
+    const { api } = fakeApi()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    let container!: HTMLElement
+    await act(async () => { container = renderAt("/guide", api).container })
+
+    const tocButtons = [...container.querySelectorAll('button[data-name="Contents entry"]')] as HTMLButtonElement[]
+    expect(tocButtons.length).toBe(4)
+    expect(tocButtons[0].getAttribute("aria-current")).toBe("location")
+    expect(tocButtons[2].getAttribute("aria-current")).toBeNull()
+
+    await userEvent.click(tocButtons[2])
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(scrollIntoView.mock.instances[0]).toBe(
+      container.querySelector("#guide-section-action-plan"),
+    )
+    expect(tocButtons[2].getAttribute("aria-current")).toBe("location")
+    expect(tocButtons[0].getAttribute("aria-current")).toBeNull()
+  })
+
+  it("updates active TOC entry when IntersectionObserver fires for scrolled section", async () => {
+    let observerCallback: IntersectionObserverCallback | null = null
+    class FakeIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
+
+    const { api } = fakeApi()
+    let container!: HTMLElement
+    await act(async () => { container = renderAt("/guide", api).container })
+
+    const oppSection = container.querySelector("#guide-section-opportunities")!
+    const profileSection = container.querySelector("#guide-section-profile")!
+    await act(async () => {
+      observerCallback?.(
+        [
+          { target: profileSection, isIntersecting: false } as IntersectionObserverEntry,
+          { target: oppSection, isIntersecting: true } as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      )
+    })
+
+    const tocButtons = [...container.querySelectorAll('button[data-name="Contents entry"]')] as HTMLButtonElement[]
+    expect(tocButtons[1].getAttribute("aria-current")).toBe("location")
+    expect(tocButtons[0].getAttribute("aria-current")).toBeNull()
+  })
 })

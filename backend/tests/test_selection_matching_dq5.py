@@ -788,3 +788,282 @@ def test_compensation_validation_uses_only_verified_claims_never_raw_details():
     assert align_paid.status == RequirementStatus.SUPPORTED
     assert "verified compensation confirms paid" in align_paid.explanation
 
+
+# --- M5 Journey 1 Regression Tests: Conditional Funded Master's Compatibility ---
+
+
+def _masters_funded_profile():
+    obj = Objective(
+        id="o1",
+        type="degree_program",
+        field="Machine Learning",
+        level="Master's",
+        compensation="unknown",
+        horizon="now",
+        quote="A fully funded Master's in ML/AI",
+        source_fields=["immediate_priority"],
+    )
+    return obj, make_profile(
+        objectives=[obj],
+        target_degree="Master's",
+        funding_requirement="Fully funded",
+    )
+
+
+def test_funded_masters_accepts_graduate_scholarship_in_selection_and_matching():
+    obj, p = _masters_funded_profile()
+    intent = SearchIntent.from_analysis(p)
+    cand = OpportunityCandidate(
+        candidate_id="c_grad_schol",
+        name="Example AI Master's Scholarship",
+        url="https://example.edu/ai-masters-scholarship",
+        source="live_search",
+        opportunity_type="scholarship",
+        found_in_queries=["degree:funded"],
+        raw_details="Full tuition and stipend scholarship for incoming MSc students in ML.",
+    )
+    sel = select_for_verification([cand], intent, ["degree:funded"])
+    assert sel.selected_ids == ["c_grad_schol"]
+    assert sel.excluded_wrong_type == 0
+
+    v = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "fully funded full tuition and stipend"),
+        ],
+        name=cand.name,
+        cid=cand.candidate_id,
+        raw=cand.raw_details or "",
+    )
+    m = SVC.match_one(p, v)
+    align = next(r for r in m.requirement_matches if r.category == "objective_alignment")
+    assert align.status in (RequirementStatus.SUPPORTED, RequirementStatus.PARTIAL)
+    assert obj.id in m.objective_ids
+
+
+def test_funded_masters_accepts_graduate_assistantship_and_fellowship_respecting_cap():
+    obj, p = _masters_funded_profile()
+    intent = SearchIntent.from_analysis(p)
+    cands = [
+        OpportunityCandidate(
+            candidate_id="c_gra",
+            name="Graduate Research Assistantship in ML",
+            url="https://example1.edu/gra-ml",
+            source="live_search",
+            found_in_queries=["degree:assistantships"],
+            raw_details="Master's graduate research assistantship covering tuition waiver and stipend.",
+        ),
+        OpportunityCandidate(
+            candidate_id="c_fell",
+            name="Example Graduate AI Fellowship",
+            url="https://example2.edu/grad-fellowship",
+            source="live_search",
+            opportunity_type="fellowship",
+            found_in_queries=["degree:assistantships"],
+            raw_details="Fellowship for graduate students pursuing a Master's in AI.",
+        ),
+        OpportunityCandidate(
+            candidate_id="c_deg1",
+            name="MSc AI Funded Track 1",
+            url="https://example3.edu/msc1",
+            source="live_search",
+            opportunity_type="degree_program",
+            found_in_queries=["degree:funded"],
+            raw_details="Fully funded MSc in Machine Learning",
+        ),
+        OpportunityCandidate(
+            candidate_id="c_deg2",
+            name="MSc AI Funded Track 2",
+            url="https://example4.edu/msc2",
+            source="live_search",
+            opportunity_type="degree_program",
+            found_in_queries=["degree:funded"],
+            raw_details="Fully funded MSc in AI",
+        ),
+        OpportunityCandidate(
+            candidate_id="c_deg3",
+            name="MSc AI Funded Track 3",
+            url="https://example5.edu/msc3",
+            source="live_search",
+            opportunity_type="degree_program",
+            found_in_queries=["degree:funded"],
+            raw_details="Fully funded Master's in ML",
+        ),
+        OpportunityCandidate(
+            candidate_id="c_deg4",
+            name="MSc AI Funded Track 4",
+            url="https://example6.edu/msc4",
+            source="live_search",
+            opportunity_type="degree_program",
+            found_in_queries=["degree:funded"],
+            raw_details="Fully funded Master's in Machine Learning",
+        ),
+    ]
+    sel = select_for_verification(cands, intent, ["degree:funded", "degree:assistantships"])
+    # Cap of 5 candidates remains intact; GRA and fellowship are eligible rather than wrong_type
+    assert len(sel.selected_ids) == 5
+    assert sel.excluded_wrong_type == 0
+    assert not any(c.excluded_reason == "wrong_type" for c in cands)
+
+    v_gra = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "Graduate Research Assistantship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "tuition waiver and stipend for MSc students"),
+        ],
+        name="Graduate Research Assistantship in ML",
+        cid="c_gra",
+        raw="Master's graduate research assistantship with tuition waiver and stipend.",
+    )
+    m_gra = SVC.match_one(p, v_gra)
+    align_gra = next(r for r in m_gra.requirement_matches if r.category == "objective_alignment")
+    assert align_gra.status != RequirementStatus.CONTRADICTED
+    assert obj.id in m_gra.objective_ids
+
+
+def test_scholarship_only_objective_still_excludes_self_funded_degree_program():
+    sch_obj = Objective(
+        id="o1",
+        type="scholarship",
+        field="Machine Learning",
+        level="Master's",
+        horizon="now",
+        quote="ML scholarship",
+        source_fields=["immediate_priority"],
+    )
+    p = make_profile(objectives=[sch_obj], funding_requirement="Fully funded")
+    intent = SearchIntent.from_analysis(p)
+    self_funded_deg = OpportunityCandidate(
+        candidate_id="c_self_msc",
+        name="Self-Funded MSc in Machine Learning",
+        url="https://example.edu/self-funded-msc",
+        source="live_search",
+        opportunity_type="degree_program",
+        raw_details="Tuition-paying MSc degree program; students self-fund tuition.",
+    )
+    sel = select_for_verification([self_funded_deg], intent, ["scholarship:funded"])
+    assert sel.selected_ids == []
+    assert sel.excluded_wrong_type == 1
+    assert sel.excluded_wrong_type_ids == ("c_self_msc",)
+
+    v_deg = make_vopp(
+        [make_claim(ClaimCategory.PROGRAM_TYPE, "degree_program")],
+        name=self_funded_deg.name,
+        cid=self_funded_deg.candidate_id,
+    )
+    m_deg = SVC.match_one(p, v_deg)
+    align = next(r for r in m_deg.requirement_matches if r.category == "objective_alignment")
+    assert align.status == RequirementStatus.CONTRADICTED
+
+
+def test_funded_masters_excludes_undergraduate_scholarship():
+    _, p = _masters_funded_profile()
+    intent = SearchIntent.from_analysis(p)
+    ug_schol = OpportunityCandidate(
+        candidate_id="c_ug",
+        name="Example Undergraduate Merit Scholarship",
+        url="https://example.edu/ug-scholarship",
+        source="live_search",
+        opportunity_type="scholarship",
+        raw_details="Four-year bachelor's degree tuition award for incoming undergraduate freshmen.",
+    )
+    sel = select_for_verification([ug_schol], intent, ["degree:funded"])
+    assert sel.selected_ids == []
+    assert sel.excluded_wrong_type == 1
+    assert sel.excluded_wrong_type_ids == ("c_ug",)
+
+
+@pytest.mark.parametrize(
+    ("cid", "name", "otype", "raw"),
+    [
+        (
+            "c_emp_res",
+            "Full-Time Research Assistant Job (Staff)",
+            "research_position",
+            "Full-time salaried research assistant employment in industry lab.",
+        ),
+        (
+            "c_postdoc",
+            "Postdoctoral Research Fellow",
+            "research_position",
+            "Postdoctoral fellowship for PhD holders.",
+        ),
+        (
+            "c_travel",
+            "ML Conference Travel Grant",
+            "grant",
+            "Standalone travel grant covering airfare to conference.",
+        ),
+        (
+            "c_travel_schol",
+            "Graduate Conference Travel Scholarship",
+            "scholarship",
+            "Conference travel reimbursement for graduate students presenting papers.",
+        ),
+        (
+            "c_intern",
+            "ML Summer Internship",
+            "internship",
+            "12-week summer software engineering internship.",
+        ),
+        (
+            "c_comp",
+            "Global AI Hackathon",
+            "competition",
+            "Student coding competition with cash prizes.",
+        ),
+        (
+            "c_train",
+            "Applied AI Bootcamp",
+            "training",
+            "6-week intensive training workshop.",
+        ),
+    ],
+)
+def test_funded_masters_excludes_unrelated_types_and_employment(cid, name, otype, raw):
+    _, p = _masters_funded_profile()
+    intent = SearchIntent.from_analysis(p)
+    cand = OpportunityCandidate(
+        candidate_id=cid,
+        name=name,
+        url=f"https://example.org/{cid}",
+        source="live_search",
+        opportunity_type=otype,
+        raw_details=raw,
+    )
+    sel = select_for_verification([cand], intent, ["degree:funded"])
+    assert sel.selected_ids == []
+    assert sel.excluded_wrong_type == 1
+    assert sel.excluded_wrong_type_ids == (cid,)
+
+
+def test_unfunded_degree_program_does_not_globally_admit_scholarships_or_research_jobs():
+    unfunded_obj = Objective(
+        id="o1",
+        type="degree_program",
+        field="Computer Science",
+        level="Master's",
+        compensation="unknown",
+        horizon="now",
+        quote="Master's in Computer Science",
+    )
+    assert not is_type_compatible(
+        "scholarship",
+        "degree_program",
+        objective=unfunded_obj,
+        funding_requirement=None,
+        target_degree="Master's",
+        candidate_text="Master's Merit Scholarship",
+    )
+    assert not is_type_compatible(
+        "research_position",
+        "degree_program",
+        objective=unfunded_obj,
+        funding_requirement=None,
+        target_degree="Master's",
+        candidate_text="Graduate Research Assistantship in ML",
+    )
+

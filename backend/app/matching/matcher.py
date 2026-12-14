@@ -465,9 +465,40 @@ class RequirementMatcher:
                         profile_side="; ".join(_goal_label(o) for o in active_objs))
 
         # Check for matching/compatible objective
+        funding_req = p.search_signals.funding_requirement or next(
+            (c.value for c in p.constraints if c.kind.value == "funding_requirement" and c.explicitly_stated),
+            None,
+        )
+        claim_bits = [
+            f"{c.value or ''} {c.quote or ''}"
+            for c in v.claims
+            if _claim_cat(c) in (
+                ClaimCategory.PROGRAM_TYPE,
+                ClaimCategory.OPPORTUNITY_TYPE,
+                ClaimCategory.DEGREE_LEVEL,
+                ClaimCategory.FUNDING,
+                ClaimCategory.FUNDING_SCOPE,
+                ClaimCategory.COMPENSATION,
+                ClaimCategory.TUITION_COVERAGE,
+                ClaimCategory.LIVING_SUPPORT,
+            )
+        ]
+        cand_text = " ".join([
+            v.candidate.name or "",
+            v.candidate.raw_details or "",
+            v.candidate.compensation_text or "",
+            *claim_bits,
+        ])
         matching_obj = None
         for obj in active_objs:
-            if is_type_compatible(opp_type, obj.type):
+            if is_type_compatible(
+                opp_type,
+                obj.type,
+                objective=obj,
+                funding_requirement=funding_req,
+                target_degree=p.search_signals.target_degree,
+                candidate_text=cand_text,
+            ):
                 matching_obj = obj
                 break
 

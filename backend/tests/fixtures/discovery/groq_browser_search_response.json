@@ -1,0 +1,67 @@
+{
+  "id": "chatcmpl-example-q8-synthetic-0001",
+  "object": "chat.completion",
+  "created": 1797200000,
+  "model": "openai/gpt-oss-120b",
+  "service_tier": "on_demand",
+  "system_fingerprint": "fp_synthetic_q8_fixture",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "logprobs": null,
+      "message": {
+        "role": "assistant",
+        "content": "```json\n[\n  {\n    \"name\": \"Example Master AI Scholarship\",\n    \"organization\": \"Example Institute of Technology\",\n    \"url\": \"https://example.edu/scholarships/master-ai\",\n    \"opportunity_type\": \"scholarship\",\n    \"location\": \"Example Country\",\n    \"deadline_text\": \"15 February 2027\",\n    \"compensation_text\": \"full tuition and monthly stipend\",\n    \"evidence\": \"Fully funded Master's scholarship in Machine Learning and AI.\",\n    \"objective_ids\": [\"o1\"],\n    \"citations\": [\"【turn0search0】\"]\n  },\n  {\n    \"name\": \"Example Graduate Research Assistantship in ML\",\n    \"organization\": \"Example Global University\",\n    \"url\": \"\",\n    \"opportunity_type\": \"research_position\",\n    \"location\": \"Example City\",\n    \"deadline_text\": \"1 March 2027\",\n    \"compensation_text\": \"tuition waiver and graduate stipend\",\n    \"evidence\": \"Master's graduate research assistantship with full tuition coverage.\",\n    \"objective_ids\": [\"o1\"],\n    \"citations\": [\"【turn0search1】\"]\n  }\n]\n```",
+        "reasoning": "Synthetic scratchpad text only: ignore https://decoy-reasoning.example.net/should-never-extract and Decoy Reasoning Opportunity.",
+        "executed_tools": [
+          {
+            "index": 0,
+            "name": "browser_search",
+            "arguments": "{\"query\":\"fully funded master ai scholarship assistantship\",\"topn\":5}",
+            "output": "Summary【turn0search0】Example Master AI Scholarship at https://example.edu/scholarships/master-ai 【turn0search1】Example Graduate Research Assistantship in ML at https://example.org/graduate/ml-assistantship",
+            "search_results": {
+              "results": [
+                {
+                  "title": "Example Master AI Scholarship - Official Call",
+                  "url": "https://example.edu/scholarships/master-ai",
+                  "content": "Full tuition and stipend for incoming Master's students in AI.",
+                  "score": 98
+                },
+                {
+                  "title": "Example Graduate Research Assistantship in ML",
+                  "url": "https://example.org/graduate/ml-assistantship",
+                  "content": "Master's graduate research assistantship with tuition waiver and stipend.",
+                  "score": 95
+                },
+                {
+                  "title": "Unrelated Extra Search Result Not Curated in Content",
+                  "url": "https://extra-unselected.example.com/random-page",
+                  "content": "General university news page not selected in curated JSON.",
+                  "score": 40
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1120,
+    "completion_tokens": 340,
+    "completion_tokens_details": {
+      "reasoning_tokens": 90
+    },
+    "total_tokens": 1460,
+    "prompt_time": 0.42,
+    "completion_time": 0.95,
+    "queue_time": 0.08,
+    "total_time": 1.45
+  },
+  "usage_breakdown": null,
+  "x_groq": {
+    "id": "req_example_q8_synthetic_01",
+    "seed": 424242
+  }
+}
