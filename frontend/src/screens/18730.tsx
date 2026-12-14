@@ -229,8 +229,8 @@ export default function Component10YourOpportunityManagementGuide() {
               className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] max-w-[950px] min-w-0 not-italic relative shrink text-[#62625a] text-[17px] w-full"
               data-node-id="27:18764"
             >
-              Five simple ways to use the reports thoughtfully — and keep the
-              final decisions in your hands. No account, permanent profile or
+              Four steps to read your reports thoughtfully — and keep the final
+              decisions in your hands. No account, permanent profile or
               personal workspace required.
             </p>
           </div>
@@ -351,7 +351,7 @@ export default function Component10YourOpportunityManagementGuide() {
               className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-0 not-italic relative shrink text-[#62625a] text-[13px] w-full"
               data-node-id="27:18784"
             >
-              Based on this session’s five inputs. Guidance, not an admissions
+              Based on your four session inputs. Guidance, not an admissions
               decision. Edit inputs to change direction.
             </p>
             <div
@@ -398,9 +398,9 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18791"
               >
-                Beyond connects your story, field, long-term goals, immediate
-                priority and optional CV into a set of strategy reports. You
-                choose what to explore, what to verify and when to move forward.
+                Beyond connects your story, primary field, career goals, and
+                immediate priority into a clear set of strategy reports. You
+                choose what to explore, verify, and act on next.
               </p>
               <p
                 className="font-['Lora:Italic'] font-normal italic leading-[normal] relative shrink text-[#62625a] text-[18px] w-full"
@@ -451,17 +451,16 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Semi_Bold'] font-semibold leading-[1.4] relative shrink text-[16px] text-black w-full"
                   data-node-id="27:18799"
                 >
-                  For Maya’s fictional example
+                  Read missing evidence as a checklist, not a rejection
                 </p>
                 <p
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18800"
                 >
-                  Python, scikit-learn, a small flood-risk project and peer
-                  mentoring are the starting evidence. English-language
-                  eligibility, transcript alignment and research experience
-                  remain unestablished. Use those unknowns to plan checks, not
-                  to judge her potential.
+                  Unestablished details — such as language scores, transcript
+                  alignment, or research depth — show where your inputs need
+                  clarification or follow-up. Use those unknowns to plan what to
+                  verify next.
                 </p>
               </div>
             </div>
@@ -513,11 +512,10 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18808"
                 >
-                  An 88/100 compatibility score is an illustrative estimate of
-                  alignment with the stated priority, field and experience. It
-                  is not an 88% chance of admission, a verified eligibility
-                  result or a global percentile. A high score cannot resolve an
-                  unknown prerequisite or funding gap.
+                  A high compatibility score estimates alignment with your
+                  stated priority, field, and experience. It is not an admission
+                  probability or percentile, and it cannot resolve an unknown
+                  prerequisite or funding gap.
                 </p>
               </div>
               <div
@@ -587,17 +585,16 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Semi_Bold'] font-semibold leading-[1.4] relative shrink text-[16px] text-black w-full"
                   data-node-id="27:18818"
                 >
-                  Make evidence more useful, not just more numerous
+                  Focus on relevant proof, not extra volume
                 </p>
                 <p
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18819"
                 >
-                  For Maya, a reproducible flood-risk case study and mentor
-                  feedback are more relevant than adding unrelated certificates.
-                  Keep individual contributions and model limitations clear. Any
-                  checkmarks in the report are current-session aids, not
-                  permanent task tracking.
+                  One well-documented project, research sample, or mentor review
+                  tied to your goal carries more weight than unrelated
+                  certificates. Keep your individual contributions and current
+                  limitations clear.
                 </p>
               </div>
             </div>
@@ -737,10 +734,10 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] not-italic relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18839"
               >
-                Edit the same five inputs within this session. Changing a story,
-                CV, field, goals or immediate priority makes downstream guidance
-                out of date. Old reports should never appear fresh or continue
-                to guide a contradictory priority.
+                Update your four session inputs whenever your direction shifts.
+                Downstream reports remain tied to earlier inputs until
+                regenerated in sequence so outdated priorities never steer new
+                decisions:
               </p>
               <div
                 className="[word-break:break-word] bg-[#f7f6f1] content-stretch flex flex-col gap-[12px] items-start not-italic overflow-visible p-[22px] relative rounded-[16px] shrink w-full"
