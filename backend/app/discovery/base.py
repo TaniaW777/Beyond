@@ -70,8 +70,18 @@ class ProviderUnavailableDiscoveryError(DiscoveryError):
 
 class ProviderBadRequestError(ProviderUnavailableDiscoveryError):
     """HTTP 400: invalid request or provider request error."""
-    def __init__(self, message: str = ""):
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        error_type: Optional[str] = None,
+        error_code: Optional[str] = None,
+        failure_kind: Optional[str] = None,
+    ):
         super().__init__(message, http_status=400, error_category="bad_request")
+        self.error_type = error_type
+        self.error_code = error_code
+        self.failure_kind = failure_kind
 
 
 class ProviderAuthError(ProviderUnavailableDiscoveryError):

@@ -12,6 +12,7 @@ DQ4: Robust candidate extraction using extraction.extract_candidates.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import socket
 import time
@@ -38,6 +39,28 @@ from .base import (
     SharedSearchBudgetExhaustedError,
 )
 from .extraction import extract_candidates
+
+logger = logging.getLogger(__name__)
+_SAFE_TOKEN_RE = re.compile(r"[^a-zA-Z0-9_.\-]")
+
+
+def _sanitize_error_tag(value: object, max_len: int = 64) -> Optional[str]:
+    """Return a concise safe ASCII identifier for HTTP error type/code logging."""
+    if not isinstance(value, str):
+        return None
+    cleaned = _SAFE_TOKEN_RE.sub("", value.strip())[:max_len]
+    return cleaned or None
+
+
+def _read_http_error_text(err: urllib.error.HTTPError, max_bytes: int = 8192) -> str:
+    """Safely read up to max_bytes from an HTTPError body without raising."""
+    try:
+        raw = err.read(max_bytes)
+        if not raw:
+            return ""
+        return raw.decode("utf-8", errors="replace")
+    except Exception:
+        return ""
 
 _API_URL = "https://api.groq.com/openai/v1/chat/completions"
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeyondApp/0.1"
@@ -80,6 +103,7 @@ class GroqSearchProvider(DiscoveryProvider):
         self.total_retry_time_s: float = 0.0
         self.last_retry_count: int = 0
         self.last_retry_after_s: Optional[float] = None
+        self.last_bad_request_info: Optional[dict[str, Optional[str]]] = None
 
     @property
     def budget(self) -> "limits.SearchBudget":
@@ -137,12 +161,60 @@ class GroqSearchProvider(DiscoveryProvider):
 
         return None
 
+    def _extract_safe_http_400_info(self, e: urllib.error.HTTPError) -> dict[str, Optional[str]]:
+        """Safely inspect HTTP 400 JSON for type/code only (never log raw bodies or queries)."""
+        err_type: Optional[str] = None
+        err_code: Optional[str] = None
+        text = _read_http_error_text(e)
+        if text:
+            try:
+                payload = json.loads(text)
+                if isinstance(payload, dict):
+                    err_obj = payload.get("error") if isinstance(payload.get("error"), dict) else payload
+                    err_type = _sanitize_error_tag(err_obj.get("type"))
+                    err_code = _sanitize_error_tag(err_obj.get("code"))
+            except Exception:
+                pass
+
+        type_l = (err_type or "").lower()
+        code_l = (err_code or "").lower()
+        if "tool" in code_l or "tool" in type_l or "function" in code_l:
+            kind = "tool_execution"
+        elif type_l == "invalid_request_error" or any(
+            k in code_l for k in ("schema", "invalid", "validation", "json")
+        ):
+            kind = "schema_validation"
+        else:
+            kind = "bad_request"
+
+        info = {"kind": kind, "error_type": err_type, "error_code": err_code}
+        self.last_bad_request_info = info
+        logger.warning(
+            "groq_search http_400 kind=%s type=%s code=%s model=%s",
+            kind,
+            err_type or "unknown",
+            err_code or "unknown",
+            self.model,
+        )
+        return info
+
     def _classify_http_error(self, e: urllib.error.HTTPError) -> None:
         """Classify HTTP status codes into specific typed discovery errors."""
         code = e.code
         reason = getattr(e, "reason", "")
         if code == 400:
-            raise ProviderBadRequestError(f"groq search HTTP 400: {reason}")
+            info = self._extract_safe_http_400_info(e)
+            detail = (
+                f"groq search HTTP 400 ({info['kind']}): "
+                f"type={info['error_type'] or 'unknown'}, "
+                f"code={info['error_code'] or 'unknown'}"
+            )
+            raise ProviderBadRequestError(
+                detail,
+                error_type=info["error_type"],
+                error_code=info["error_code"],
+                failure_kind=info["kind"],
+            )
         if code in (401, 403):
             raise ProviderAuthError(f"groq search HTTP {code}: {reason}", http_status=code)
         if code == 404:
@@ -208,6 +280,7 @@ class GroqSearchProvider(DiscoveryProvider):
 
         self.last_retry_count = 0
         self.last_retry_after_s = None
+        self.last_bad_request_info = None
         data: Optional[dict] = None
 
         try:
