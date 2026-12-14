@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Optional
+from typing import Callable, Optional
 from urllib.parse import urlsplit
 
 from ..schemas import OpportunityCandidate
@@ -184,6 +184,8 @@ def extract_json_candidates(
     text: str,
     default_source: str = "live_search",
     default_via: str = "groq_browser_search",
+    *,
+    allow_missing_url: bool = False,
 ) -> Optional[list[OpportunityCandidate]]:
     """Attempts to parse structured JSON from text or code blocks."""
     candidates: list[OpportunityCandidate] = []
@@ -229,7 +231,7 @@ def extract_json_candidates(
 
             name = clean_title(raw_name)
             url = clean_url(raw_url)
-            if name and url:
+            if name and (url or allow_missing_url):
                 candidate = OpportunityCandidate(
                     name=name,
                     organization=clean_title(org),
@@ -444,3 +446,165 @@ def extract_candidates(
 
     # 3. Deduplicate by normalized URL and name/organization
     return deduplicate(gathered)
+
+
+_STOPWORDS = frozenset({
+    "a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or",
+    "the", "to", "with", "official", "call", "program", "programme",
+})
+
+
+def _norm_match_text(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
+
+
+def _significant_tokens(value: str) -> set[str]:
+    return {
+        tok for tok in _norm_match_text(value).split()
+        if len(tok) >= 2 and tok not in _STOPWORDS
+    }
+
+
+def extract_search_tool_results(executed_tools: object) -> list[dict[str, str]]:
+    """Safely collect valid search_results.results entries from Groq executed_tools."""
+    if not isinstance(executed_tools, list):
+        return []
+    out: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+    for tool in executed_tools:
+        if not isinstance(tool, dict):
+            continue
+        sr = tool.get("search_results")
+        if not isinstance(sr, dict):
+            continue
+        results = sr.get("results")
+        if not isinstance(results, list):
+            continue
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            url = clean_url(item.get("url") if isinstance(item.get("url"), str) else None)
+            title = item.get("title") if isinstance(item.get("title"), str) else ""
+            if not url or not title.strip():
+                continue
+            norm_u = normalize_url(url)
+            if norm_u in seen_urls:
+                continue
+            seen_urls.add(norm_u)
+            out.append({
+                "title": title.strip(),
+                "url": url,
+                "content": item.get("content") if isinstance(item.get("content"), str) else "",
+            })
+    return out
+
+
+def _score_search_result_match(candidate: OpportunityCandidate, res: dict[str, str]) -> float:
+    """Return conservative confidence score for matching a URL-less candidate to a search result."""
+    norm_name = _norm_match_text(candidate.name)
+    norm_title = _norm_match_text(res["title"])
+    if not norm_name or not norm_title:
+        return 0.0
+
+    name_tokens = _significant_tokens(candidate.name)
+    title_tokens = _significant_tokens(res["title"])
+    if not name_tokens or not title_tokens:
+        return 0.0
+
+    shared = name_tokens & title_tokens
+    overlap = len(shared) / len(name_tokens)
+
+    host = (urlsplit(res["url"]).hostname or "").lower()
+    org_tokens = _significant_tokens(candidate.organization or "")
+    host_hit = any(tok in host for tok in (org_tokens or name_tokens) if len(tok) >= 4)
+
+    # Exact / near-exact normalized title containment
+    if len(norm_name) >= 8 and (norm_name == norm_title or (norm_name in norm_title and overlap >= 0.7)):
+        return 1.0 if host_hit else 0.92
+    if len(norm_title) >= 8 and norm_title in norm_name and overlap >= 0.7:
+        return 0.90
+
+    # Conservative multi-token overlap rule (requires >= 2 shared tokens)
+    if len(shared) < 2:
+        return 0.0
+    if overlap >= 0.75:
+        return 0.85 if host_hit else 0.78
+    if overlap >= 0.50 and host_hit:
+        return 0.72
+    return 0.0
+
+
+def resolve_candidate_urls_from_search_results(
+    candidates: list[OpportunityCandidate],
+    search_results: list[dict[str, str]],
+) -> list[OpportunityCandidate]:
+    """Resolve missing URLs conservatively from executed_tools.search_results without
+    altering candidates that already carry valid URLs or injecting uncurated results."""
+    if not candidates or not search_results:
+        return candidates
+
+    resolved: list[OpportunityCandidate] = []
+    for cand in candidates:
+        if clean_url(cand.url):
+            resolved.append(cand)
+            continue
+
+        scored: list[tuple[float, str]] = []
+        for res in search_results:
+            s = _score_search_result_match(cand, res)
+            if s >= 0.70:
+                scored.append((s, res["url"]))
+        if scored:
+            scored.sort(key=lambda pair: pair[0], reverse=True)
+            best_score, best_url = scored[0]
+            # Avoid guessing on ambiguous near-ties across different URLs
+            if len(scored) == 1 or (best_score - scored[1][0]) >= 0.05 or normalize_url(best_url) == normalize_url(scored[1][1]):
+                cand = cand.model_copy(update={"url": best_url})
+
+        if cand.url or cand.citations:
+            resolved.append(cand)
+
+    return deduplicate(resolved)
+
+
+def extract_candidates_from_groq_response(
+    data: dict,
+    *,
+    default_source: str = "live_search",
+    default_via: str = "groq_browser_search",
+    text_extractor: Optional[Callable[[str], list[OpportunityCandidate]]] = None,
+) -> list[OpportunityCandidate]:
+    """Parse Groq Chat Completions response keeping message.content primary, ignoring
+    message.reasoning, and using executed_tools.search_results only as a bounded
+    URL-resolution fallback for URL-less extracted candidates."""
+    choices = data.get("choices") if isinstance(data, dict) else None
+    msg = ((choices or [{}])[0] or {}).get("message") if isinstance(choices, list) and choices else {}
+    if not isinstance(msg, dict):
+        return []
+
+    content = msg.get("content") if isinstance(msg.get("content"), str) else ""
+    if not content.strip():
+        return []
+
+    search_results = extract_search_tool_results(msg.get("executed_tools"))
+
+    candidates: Optional[list[OpportunityCandidate]] = None
+    if search_results:
+        candidates = extract_json_candidates(
+            content,
+            default_source,
+            default_via,
+            allow_missing_url=True,
+        )
+    if not candidates:
+        extractor = text_extractor or (
+            lambda txt: extract_candidates(txt, default_source=default_source, default_via=default_via)
+        )
+        candidates = extractor(content)
+
+    if not candidates:
+        return []
+
+    if search_results:
+        return resolve_candidate_urls_from_search_results(candidates, search_results)
+    return deduplicate(candidates)

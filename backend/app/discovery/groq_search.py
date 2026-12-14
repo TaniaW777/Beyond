@@ -39,7 +39,7 @@ from .base import (
     SearchQuotaExhaustedError,
     SharedSearchBudgetExhaustedError,
 )
-from .extraction import extract_candidates
+from .extraction import extract_candidates, extract_candidates_from_groq_response
 
 logger = logging.getLogger(__name__)
 _SAFE_TOKEN_RE = re.compile(r"[^a-zA-Z0-9_.\-]")
@@ -399,10 +399,24 @@ class GroqSearchProvider(DiscoveryProvider):
         if data is None:
             raise ProviderResponseError("empty or unparseable response from provider")
 
-        text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+        message = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+        if not isinstance(message, dict):
+            message = {}
+        text = message.get("content", "") or ""
+        executed_tools = message.get("executed_tools")
+        candidates = (
+            extract_candidates_from_groq_response(
+                data,
+                default_source="live_search",
+                default_via=self.name,
+                text_extractor=self._extract_candidates,
+            )
+            if executed_tools is not None
+            else self._extract_candidates(text)
+        )
         spent = (data.get("usage") or {}).get("total_tokens", 0)
         self.budget.record(spent)
         return DiscoveryResult(
-            candidates=self._extract_candidates(text)[:max_results],
+            candidates=candidates[:max_results],
             live_search_used=True, degraded=False,
             provider=self.name, tokens_spent=spent)
