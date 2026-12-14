@@ -240,7 +240,7 @@ export default function Component10YourOpportunityManagementGuide() {
           data-name="Report reading layout"
         >
           <div
-            className="content-stretch flex flex-col gap-3 sm:gap-[22px] items-start overflow-visible pt-[8px] relative shrink w-full lg:w-[252px]"
+            className="content-stretch flex flex-col gap-3 sm:gap-[22px] items-start overflow-visible pt-[8px] relative lg:sticky lg:top-[28px] lg:self-start lg:max-h-[calc(100vh-56px)] lg:overflow-y-auto shrink w-full lg:w-[252px]"
             data-node-id="27:18766"
             data-name="Report contents"
           >
@@ -409,7 +409,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </p>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-profile"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18793"
               data-name="Review Strategic Profile Analysis"
             >
@@ -462,7 +463,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-opportunities"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18801"
               data-name="Explore 10–15 recommendations"
             >
@@ -539,7 +541,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-action-plan"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18812"
               data-name="Follow your 6–12-month Action Plan"
             >
@@ -651,7 +654,8 @@ export default function Component10YourOpportunityManagementGuide() {
               </div>
             </div>
             <div
-              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative shrink w-full"
+              id="guide-section-advisor"
+              className="[word-break:break-word] border-[#e4e3dc] border-solid border-t content-stretch flex flex-col gap-[16px] items-start not-italic overflow-visible pb-[30px] pt-[28px] relative scroll-mt-[24px] shrink w-full"
               data-node-id="27:18828"
               data-name="Ask your Strategic Advisor"
             >
