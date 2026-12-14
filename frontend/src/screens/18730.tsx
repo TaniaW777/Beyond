@@ -230,8 +230,7 @@ export default function Component10YourOpportunityManagementGuide() {
               data-node-id="27:18764"
             >
               Four steps to read your reports thoughtfully — and keep the final
-              decisions in your hands. No account, permanent profile or
-              personal workspace required.
+              decisions in your hands.
             </p>
           </div>
         </div>
@@ -352,7 +351,7 @@ export default function Component10YourOpportunityManagementGuide() {
               data-node-id="27:18784"
             >
               Based on your four session inputs. Guidance, not an admissions
-              decision. Edit inputs to change direction.
+              decision.
             </p>
             <div
               className="bg-white border border-[#e4e3dc] border-solid content-stretch flex gap-[12px] h-[52px] items-center flex-wrap justify-center overflow-visible px-3 sm:px-[22px] relative rounded-[100px] shrink"
@@ -436,11 +435,9 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18797"
               >
-                Begin with your strengths, evidence and open questions. The name
-                “Strategic Profile Analysis” describes this report — it does not
-                create a permanent profile. Read the full ten sections,
-                especially the academic, global-readiness and critical-gaps
-                discussions. Guidance is not an admissions decision.
+                Begin with your strengths, supporting evidence, and open
+                questions across the ten profile sections — especially academic
+                readiness, global fit, and critical gaps.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -491,11 +488,11 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18805"
               >
-                The scout report shows up to 5 opportunities, each checked
-                against its source. Begin with two or three compatible choices
-                rather than the most famous names. Open the detail view to
-                understand competitive strengths, concerns, application tips,
-                funding, deadlines and the official source.
+                The scout report reviews up to 5 opportunities against source
+                pages. Start with two or three strong matches rather than the
+                most famous names, and open each detail view for strengths,
+                concerns, application tips, funding, deadlines, and the official
+                source.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -533,12 +530,11 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18811"
                 >
-                  Use the provider’s current official pages to check
-                  degree-entry rules, nationality or residency restrictions,
-                  language evidence, all costs, scholarship conditions and
-                  deadlines. “To verify” means no official source is identified.
-                  Do not treat an illustrative lead as a live opportunity.
-                  Session shortlists disappear when access to the session ends.
+                  Confirm degree-entry rules, citizenship or residency
+                  restrictions, language evidence, costs, funding terms, and
+                  deadlines directly on the provider’s official site. Items
+                  marked “To verify” have no identified official source and
+                  require manual confirmation.
                 </p>
               </div>
             </div>
@@ -569,12 +565,10 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18816"
               >
-                Use the action plan’s next-30-days and 3–6-month steps to
-                connect long-term goals with achievable preparation. Start with
-                requirements, then strengthen the CV, statements, references and
-                portfolio. Let verified provider cycles determine when to apply.
-                The plan’s success metrics are reflection points, not promised
-                admissions outcomes.
+                Use the 30-day and 3–6-month steps to turn long-term goals into
+                realistic preparation. Confirm entry requirements first, then
+                strengthen your CV, statements, references, and portfolio around
+                verified provider cycles.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -683,12 +677,11 @@ export default function Component10YourOpportunityManagementGuide() {
                 className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#292925] text-[15px] w-full"
                 data-node-id="27:18832"
               >
-                Ask about specific opportunities, how to explain your story,
-                what evidence to develop or which action to take first. The
-                advisor can use your inputs, analysis, scout report and action
-                plan from this session. It does not have a
-                fresh web-search tool and cannot confirm a new deadline or
-                opening in chat.
+                Ask how to frame your story, which gap to address first, or how
+                specific opportunities compare. The advisor uses your inputs,
+                analysis, scout report, and action plan from this session — it
+                does not run live web searches and cannot confirm new deadlines
+                in chat.
               </p>
               <div
                 className="content-stretch flex flex-col gap-[7px] items-start overflow-visible relative shrink w-full"
@@ -705,11 +698,8 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[15px] w-full"
                   data-node-id="27:18835"
                 >
-                  Use official sources or an on-demand report refresh to check
-                  current details. Use the advisor to think through what those
-                  requirements mean for your situation. There is no
-                  cross-session conversation history and no account menu to
-                  return to later.
+                  Confirm live details on official provider pages, and use the
+                  advisor to weigh trade-offs and plan your next move.
                 </p>
               </div>
             </div>
@@ -755,9 +745,9 @@ export default function Component10YourOpportunityManagementGuide() {
                   className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[13px] w-full"
                   data-node-id="27:18842"
                 >
-                  Regenerate in this order. Then use the refreshed reports in
-                  the advisor. Any previous shortlist choices need checking
-                  against the changed inputs.
+                  Regenerate in this order, then use the refreshed reports in
+                  the advisor and re-check shortlist priorities against your
+                  updated goals.
                 </p>
               </div>
             </div>
@@ -809,20 +799,13 @@ export default function Component10YourOpportunityManagementGuide() {
                     className="font-['Inter:Regular'] font-normal leading-[1.65] relative shrink text-[#62625a] text-[13px] w-full"
                     data-node-id="27:18850"
                   >
-                    Leaving or clearing ends access to these inputs, reports,
-                    shortlist and chat. Nothing automatically carries over to
-                    another visit. There is no account to recover them from.
+                    Beyond does not store accounts or export your reports. Copy
+                    any findings, links, or chat notes you want to keep before
+                    closing or clicking End session — leaving clears access
+                    for this visit.
                   </p>
                 </div>
               </div>
-              <p
-                className="[word-break:break-word] font-['Inter:Regular'] font-normal leading-[1.65] min-w-0 not-italic relative shrink text-[#292925] text-[15px] w-full"
-                data-node-id="27:18851"
-              >
-                Copy anything you want to keep before ending. Beyond doesn’t
-                save or export your reports, and nothing carries over to another
-                visit.
-              </p>
               <div
                 className="content-stretch flex gap-[12px] items-start flex-wrap overflow-visible relative shrink"
                 data-node-id="27:18852"
