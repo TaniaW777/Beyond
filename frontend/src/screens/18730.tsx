@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react"
+
 const assetPathPrefix = "./assets"
 const imgBeyondWordmark = `${assetPathPrefix}/ad021.svg`
 const imgLogOut = `${assetPathPrefix}/c723e.svg`
@@ -7,7 +9,93 @@ const imgInfo = `${assetPathPrefix}/2e2a7.svg`
 const imgDownload = `${assetPathPrefix}/21360.svg`
 const imgArrowUpRight = `${assetPathPrefix}/d5a5d.svg`
 
+const GUIDE_SECTIONS = [
+  { id: "guide-section-profile", number: "01", title: "Review Strategic Profile Analysis" },
+  { id: "guide-section-opportunities", number: "02", title: "Explore up to 5 checked opportunities" },
+  { id: "guide-section-action-plan", number: "03", title: "Follow your Action Plan" },
+  { id: "guide-section-advisor", number: "04", title: "Ask your Strategic Advisor" },
+] as const
+
 export default function Component10YourOpportunityManagementGuide() {
+  const [activeSection, setActiveSection] = useState<string>(GUIDE_SECTIONS[0].id)
+  const manualLockUntilRef = useRef<number>(0)
+
+  useEffect(() => {
+    const targets = GUIDE_SECTIONS
+      .map((s) => document.getElementById(s.id))
+      .filter((el): el is HTMLElement => el !== null)
+    if (targets.length === 0) return
+
+    const syncFromScroll = () => {
+      if (Date.now() < manualLockUntilRef.current) return
+      const docHeight = document.documentElement.scrollHeight
+      if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+        setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+        return
+      }
+      if (window.scrollY < 48) {
+        setActiveSection(GUIDE_SECTIONS[0].id)
+        return
+      }
+      let current: string = GUIDE_SECTIONS[0].id
+      for (const el of targets) {
+        if (el.getBoundingClientRect().top <= 160) {
+          current = el.id
+        }
+      }
+      setActiveSection(current)
+    }
+
+    let observer: IntersectionObserver | null = null
+    const visible = new Set<string>()
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) visible.add(entry.target.id)
+            else visible.delete(entry.target.id)
+          }
+          if (Date.now() < manualLockUntilRef.current) return
+          const docHeight = document.documentElement.scrollHeight
+          if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+            setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+            return
+          }
+          const next = GUIDE_SECTIONS.find((s) => visible.has(s.id))
+          if (next) setActiveSection(next.id)
+        },
+        { rootMargin: "-15% 0px -65% 0px", threshold: 0 },
+      )
+      for (const el of targets) observer.observe(el)
+    }
+
+    const onScroll = () => {
+      if (!observer) {
+        syncFromScroll()
+        return
+      }
+      if (Date.now() < manualLockUntilRef.current) return
+      const docHeight = document.documentElement.scrollHeight
+      if (docHeight > window.innerHeight && window.innerHeight + window.scrollY >= docHeight - 24) {
+        setActiveSection(GUIDE_SECTIONS[GUIDE_SECTIONS.length - 1].id)
+      } else if (window.scrollY < 48) {
+        setActiveSection(GUIDE_SECTIONS[0].id)
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [])
+
+  const scrollToSection = (id: string) => {
+    setActiveSection(id)
+    manualLockUntilRef.current = Date.now() + 600
+    document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }
+
   return (
     <div
       className="bg-white content-stretch flex flex-col items-start relative size-full"
@@ -250,60 +338,39 @@ export default function Component10YourOpportunityManagementGuide() {
             >
               IN THIS REPORT
             </p>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18768"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18769"
-              >
-                01
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18770"
-              >
-                Review Strategic Profile Analysis
-              </p>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18771"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18772"
-              >
-                02
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18773"
-              >
-                Explore up to 5 checked opportunities
-              </p>
-            </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18774"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18775"
-              >
-                03
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18776"
-              >
-                Follow your Action Plan
-              </p>
-            </div>
+            {GUIDE_SECTIONS.slice(0, 3).map((section) => {
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => scrollToSection(section.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  data-target-id={section.id}
+                  className="[word-break:break-word] bg-transparent border-0 p-0 text-left content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-visible relative shrink w-full cursor-pointer transition-colors group"
+                  data-name="Contents entry"
+                >
+                  <span
+                    className={`leading-[normal] relative shrink text-[12px] w-[22px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                  >
+                    {section.number}
+                  </span>
+                  <span
+                    className={`flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                  >
+                    {section.title}
+                  </span>
+                </button>
+              )
+            })}
             <div
               className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
               data-node-id="27:18777"
@@ -323,24 +390,43 @@ export default function Component10YourOpportunityManagementGuide() {
                 Generate or refresh Weekly Mission on demand
               </p>
             </div>
-            <div
-              className="[word-break:break-word] content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start flex-wrap not-italic overflow-visible relative shrink w-full"
-              data-node-id="27:18780"
-              data-name="Contents entry"
-            >
-              <p
-                className="leading-[normal] relative shrink text-[#62625a] text-[12px] w-[22px]"
-                data-node-id="27:18781"
-              >
-                04
-              </p>
-              <p
-                className="flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] text-black"
-                data-node-id="27:18782"
-              >
-                Ask your Strategic Advisor
-              </p>
-            </div>
+            {(() => {
+              const section = GUIDE_SECTIONS[3]
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => scrollToSection(section.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  data-target-id={section.id}
+                  data-node-id="27:18780"
+                  className="[word-break:break-word] bg-transparent border-0 p-0 text-left content-stretch flex font-['Inter:Regular'] font-normal gap-[12px] items-start not-italic overflow-visible relative shrink w-full cursor-pointer transition-colors group"
+                  data-name="Contents entry"
+                >
+                  <span
+                    className={`leading-[normal] relative shrink text-[12px] w-[22px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                    data-node-id="27:18781"
+                  >
+                    {section.number}
+                  </span>
+                  <span
+                    className={`flex-[1_0_0] leading-[1.5] min-w-0 relative text-[13px] ${
+                      isActive
+                        ? "font-['Inter:Semi_Bold'] font-semibold text-black"
+                        : "text-[#62625a] group-hover:text-black"
+                    }`}
+                    data-node-id="27:18782"
+                  >
+                    {section.title}
+                  </span>
+                </button>
+              )
+            })()}
             <div
               className="bg-[#e4e3dc] h-px relative shrink w-full"
               data-node-id="27:18783"
