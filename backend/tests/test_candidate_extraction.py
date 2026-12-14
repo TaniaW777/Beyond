@@ -342,3 +342,207 @@ def test_dq4_fields_survive_verification_serialization():
     for field in ("opportunity_type", "objective_ids", "location_text",
                   "deadline_text", "compensation_text", "citations"):
         assert getattr(restored.candidate, field) == getattr(candidate, field)
+
+
+# --- Q8 synthetic browser_search response structure & parser resilience ---
+
+
+def _q8_fixture_dict() -> dict:
+    return json.loads(_fixture("groq_browser_search_response.json"))
+
+
+def test_q8_fixture_full_envelope_keeps_content_primary_ignores_reasoning_and_tracks_tokens():
+    from unittest.mock import patch
+    from backend.app.discovery.groq_search import GroqSearchProvider
+
+    payload = _q8_fixture_dict()
+    provider = GroqSearchProvider("test_key")
+
+    with patch.object(provider, "_execute_request", return_value=payload):
+        res = provider.discover("fully funded master ai scholarship")
+
+    assert res.tokens_spent == 1460
+    names = [c.name for c in res.candidates]
+    assert names == [
+        "Example Master AI Scholarship",
+        "Example Graduate Research Assistantship in ML",
+    ]
+    # Primary curated URL is preserved
+    assert res.candidates[0].url == "https://example.edu/scholarships/master-ai"
+    # URL-less candidate resolves conservatively from executed_tools.search_results
+    assert res.candidates[1].url == "https://example.org/graduate/ml-assistantship"
+    # Reasoning scratchpad and uncurated extra search_results are never extracted/injected
+    all_urls = {c.url for c in res.candidates}
+    assert "https://decoy-reasoning.example.net/should-never-extract" not in all_urls
+    assert "https://extra-unselected.example.com/random-page" not in all_urls
+    assert "Decoy Reasoning Opportunity" not in names
+    assert "Unrelated Extra Search Result Not Curated in Content" not in names
+
+
+def test_q8_preserves_existing_valid_url_even_when_search_results_differ():
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = _q8_fixture_dict()
+    payload["choices"][0]["message"]["content"] = json.dumps([
+        {
+            "name": "Example Master AI Scholarship",
+            "organization": "Example Institute of Technology",
+            "url": "https://example.edu/scholarships/master-ai-official-portal",
+        }
+    ])
+    cands = extract_candidates_from_groq_response(payload)
+    assert len(cands) == 1
+    assert cands[0].url == "https://example.edu/scholarships/master-ai-official-portal"
+
+
+def test_q8_url_resolution_rejects_weak_or_unrelated_search_result_match():
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": (
+                        "1. **Completely Unrelated Quantum Biology Grant** [cite:qb-grant]\n"
+                        "Funding for experimental quantum biology.\n"
+                    ),
+                    "reasoning": "Decoy https://decoy.example.net/qb",
+                    "executed_tools": [
+                        {
+                            "index": 0,
+                            "name": "browser_search",
+                            "search_results": {
+                                "results": [
+                                    {
+                                        "title": "General University Admissions Calendar",
+                                        "url": "https://example.org/calendar",
+                                        "content": "Academic calendar dates.",
+                                        "score": 50,
+                                    }
+                                ]
+                            },
+                        }
+                    ],
+                }
+            }
+        ],
+        "usage": {"total_tokens": 200},
+    }
+    cands = extract_candidates_from_groq_response(payload)
+    assert len(cands) == 1
+    assert cands[0].name == "Completely Unrelated Quantum Biology Grant"
+    assert cands[0].url is None
+    assert cands[0].citations == ["[cite:qb-grant]"]
+
+
+def test_q8_never_injects_raw_search_results_when_content_has_curated_candidates():
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = _q8_fixture_dict()
+    # Keep only the first curated candidate (with explicit URL)
+    payload["choices"][0]["message"]["content"] = json.dumps([
+        {
+            "name": "Example Master AI Scholarship",
+            "url": "https://example.edu/scholarships/master-ai",
+        }
+    ])
+    cands = extract_candidates_from_groq_response(payload)
+    assert len(cands) == 1
+    assert cands[0].name == "Example Master AI Scholarship"
+
+
+@pytest.mark.parametrize(
+    "bad_tools",
+    [
+        None,
+        [],
+        "not-a-list",
+        [{"search_results": None}],
+        [{"search_results": {"results": "not-a-list"}}],
+        [{"search_results": {"results": [{"title": "Bad Scheme", "url": "javascript:alert(1)"}]}}],
+        [{"search_results": {"results": [{"title": "Localhost", "url": "https://localhost/internal"}]}}],
+    ],
+)
+def test_q8_handles_malformed_executed_tools_and_invalid_urls_safely(bad_tools):
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = _q8_fixture_dict()
+    payload["choices"][0]["message"]["executed_tools"] = bad_tools
+    cands = extract_candidates_from_groq_response(payload)
+    # Only the valid-URL curated candidate remains; malformed search results never crash or leak
+    assert [c.name for c in cands] == ["Example Master AI Scholarship"]
+    assert cands[0].url == "https://example.edu/scholarships/master-ai"
+
+
+def test_q8_url_resolution_deduplicates_matching_resolved_urls():
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = _q8_fixture_dict()
+    payload["choices"][0]["message"]["content"] = json.dumps([
+        {
+            "name": "Example Graduate Research Assistantship in ML",
+            "organization": "Example Global University",
+            "url": "",
+            "raw_details": "Master's research assistantship.",
+            "citations": ["【turn0search1】"],
+        },
+        {
+            "name": "Example Graduate Research Assistantship in ML",
+            "organization": "Example Global University",
+            "url": "https://example.org/graduate/ml-assistantship",
+            "raw_details": "Full tuition waiver and stipend for graduate ML research assistants.",
+            "objective_ids": ["o1"],
+        },
+    ])
+    cands = extract_candidates_from_groq_response(payload)
+    assert len(cands) == 1
+    assert cands[0].url == "https://example.org/graduate/ml-assistantship"
+    assert cands[0].objective_ids == ["o1"]
+    assert cands[0].citations == ["【turn0search1】"]
+
+
+def test_q8_url_resolution_declines_ambiguous_multi_domain_ties():
+    from backend.app.discovery.extraction import extract_candidates_from_groq_response
+
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": (
+                        "1. **Example Global AI Fellowship** [cite:global-ai]\n"
+                        "Merit fellowship for Master's students.\n"
+                    ),
+                    "reasoning": "Ignore https://reasoning-only.example.net/ai",
+                    "executed_tools": [
+                        {
+                            "index": 0,
+                            "name": "browser_search",
+                            "search_results": {
+                                "results": [
+                                    {
+                                        "title": "Example Global AI Fellowship - North",
+                                        "url": "https://north.example.edu/ai-fellowship",
+                                        "content": "North fellowship details",
+                                        "score": 90,
+                                    },
+                                    {
+                                        "title": "Example Global AI Fellowship - South",
+                                        "url": "https://south.example.org/ai-fellowship",
+                                        "content": "South fellowship details",
+                                        "score": 89,
+                                    },
+                                ]
+                            },
+                        }
+                    ],
+                }
+            }
+        ],
+        "usage": {"total_tokens": 180},
+    }
+    cands = extract_candidates_from_groq_response(payload)
+    assert len(cands) == 1
+    assert cands[0].url is None
+    assert cands[0].citations == ["[cite:global-ai]"]
