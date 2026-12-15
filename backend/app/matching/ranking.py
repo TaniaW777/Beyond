@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from ..schemas import (ActionabilityStatus, EligibilityStatus, FundingFit,
                        OpportunityMatch, ProfileAnalysis, RequirementStatus)
+from .normalize import profile_requires_funding
 
 _ELIG_RANK = {EligibilityStatus.ELIGIBLE: 3,
               EligibilityStatus.POTENTIALLY_ELIGIBLE: 2,
@@ -41,8 +42,7 @@ def _career_alignment(m: OpportunityMatch) -> int:
 
 
 def _profile_requires_funding(profile: ProfileAnalysis) -> bool:
-    return any(c.kind.value == "funding_requirement" and c.explicitly_stated
-               for c in profile.constraints)
+    return profile_requires_funding(profile)
 
 
 def _is_wrong_type(m: OpportunityMatch) -> bool:
