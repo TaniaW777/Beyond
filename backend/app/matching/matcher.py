@@ -16,9 +16,10 @@ from ..schemas import (Claim, ClaimCategory, ClaimStatus, ProfileAnalysis,
                        RequirementMatch, RequirementStatus, VerifiedOpportunity,
                        utcnow)
 from ..verification.claims import parse_exact_date
-from .normalize import (country_excluded, country_in_region, field_relatedness,
-                        infer_opportunity_type, is_type_compatible, is_wrong_type,
-                        level_of, month_year, norm_text, region_of)
+from .normalize import (_UNFUNDED_EVIDENCE_RE, country_excluded, country_in_region,
+                        field_relatedness, infer_opportunity_type, is_type_compatible,
+                        is_wrong_type, level_of, month_year, norm_text,
+                        profile_requires_funding, region_of)
 
 
 def _claim_cat(c: Claim) -> ClaimCategory | None:
@@ -164,8 +165,7 @@ class RequirementMatcher:
                         RequirementStatus.NOT_APPLICABLE,
                         "funding coverage is not applicable to employment/internship opportunities — compensation applies")
         claim = _claim(v, ClaimCategory.FUNDING) or _claim(v, ClaimCategory.FUNDING_SCOPE)
-        needs_funding = any(c.kind.value == "funding_requirement" and c.explicitly_stated
-                            for c in p.constraints)
+        needs_funding = profile_requires_funding(p)
         if claim is None:
             status = RequirementStatus.UNKNOWN
             expl = "no verified funding claim — funding remains unknown"
@@ -174,10 +174,22 @@ class RequirementMatcher:
             expl = "funding evidence conflicts between sources — uncertainty preserved"
         else:
             val = norm_text((claim.value or "") + " " + (claim.quote or ""))
-            if re.search(
+            has_full = bool(re.search(
                 r"\bfull(?:y)?[ -]?fund(?:ed|ing)\b|\bfull\s+(?:scholarship|tuition|fellowship|grant)\b",
                 val,
-            ):
+            ))
+            has_unfunded = bool(_UNFUNDED_EVIDENCE_RE.search(val))
+            if has_unfunded and has_full:
+                status = RequirementStatus.UNKNOWN
+                expl = "funding evidence contains conflicting funded and self-funded wording"
+            elif has_unfunded:
+                if needs_funding:
+                    status = RequirementStatus.CONTRADICTED
+                    expl = "verified evidence indicates self-funded or unfunded opportunity while funding is required"
+                else:
+                    status = RequirementStatus.UNKNOWN
+                    expl = "verified evidence indicates self-funded or unfunded opportunity (profile does not state funding as a hard requirement)"
+            elif has_full:
                 status = RequirementStatus.SUPPORTED
                 expl = "verified evidence indicates full funding (coverage wording explicit)"
             elif any(w in val for w in ("tuition", "stipend", "living", "travel",
