@@ -696,6 +696,33 @@ def test_search_budget_threshold_below_12000():
 
 # --- permanent GroqCallBudget & transport enforcement ------------------------
 
+class _MockHttpJsonResponse:
+    def __init__(self, payload: dict):
+        import json
+        self._body = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+def _mock_http_err(code: int, *, headers: dict[str, str] | None = None, body: bytes = b""):
+    import io
+    import urllib.error
+    return urllib.error.HTTPError(
+        url="https://api.groq.com/openai/v1/chat/completions",
+        code=code,
+        msg=f"HTTP {code}",
+        hdrs=headers or {},
+        fp=io.BytesIO(body),
+    )
+
+
 def test_startup_wires_groq_call_budget_from_env(monkeypatch):
     """main.py startup wiring honors GROQ_CALL_BUDGET=30 and leaves unset uncapped."""
     import backend.app.main as main_mod
@@ -713,6 +740,53 @@ def test_startup_wires_groq_call_budget_from_env(monkeypatch):
     main_mod._apply_startup_budgets(s_default)
     assert L.get_groq_call_budget().max_calls is None
     assert L.get_groq_call_budget().remaining() is None
+
+
+def test_per_request_budget_blocks_verification_cascade_and_retries_atomically(monkeypatch):
+    """Multi-attempt EvidenceExtractor + LLMChain fallback/retry halts BEFORE urlopen exceeding max_calls."""
+    from backend.app.llm.base import LLMChain
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.verification.extract import EvidenceExtractor
+
+    budget = L.configure_groq_call_budget(19)
+    for idx in range(15):
+        assert budget.reserve_slot("seed", f"seed-{idx}") is not None
+
+    urlopen_attempts: list[str] = []
+
+    def fake_urlopen(req, timeout=180):
+        import json
+        payload = json.loads(req.data.decode("utf-8"))
+        urlopen_attempts.append(payload["model"])
+        if len(urlopen_attempts) in (1, 3):
+            raise _mock_http_err(429, headers={"Retry-After": "1"})
+        return _MockHttpJsonResponse({
+            "choices": [{"message": {"content": "not valid json"}}],
+            "usage": {"total_tokens": 50},
+        })
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    chain = LLMChain(
+        [
+            GroqProvider("openai/gpt-oss-120b", "fake-key"),
+            GroqProvider("openai/gpt-oss-20b", "fake-key"),
+            GroqProvider("qwen/qwen3.8-27b", "fake-key"),
+        ],
+        sleep_fn=lambda _s: None,
+    )
+    extractor = EvidenceExtractor(chain, max_repair_attempts=2)
+    outcome = extractor.extract_detailed(
+        "Official scholarship page text covering full tuition.",
+        "https://example.edu/scholarship",
+        True,
+    )
+
+    assert len(urlopen_attempts) == 4
+    assert outcome.transient is True
+    assert "limit reached" in (outcome.warning or "").lower()
+    assert budget.spent() == 19
+    assert budget.remaining() == 0
 
 
 def test_release_slot_ownership_preserves_later_thread_reservation_deterministically():
