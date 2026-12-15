@@ -692,3 +692,52 @@ def test_search_budget_threshold_below_12000():
     assert big.exhausted()
     assert Settings(discovery_token_budget=8_000).search_budget_threshold == 8_000
     assert Settings().search_budget_threshold == 12_000
+
+
+# --- permanent GroqCallBudget & transport enforcement ------------------------
+
+def test_release_slot_ownership_preserves_later_thread_reservation_deterministically():
+    """Reproduces the A-reserves -> B-reserves -> A-rolls-back race using Events."""
+    budget = L.GroqCallBudget(max_calls=5)
+    a_reserved = threading.Event()
+    b_reserved = threading.Event()
+    tokens: dict[str, int | None] = {}
+
+    def thread_a():
+        tok = budget.reserve_slot("llm_chat", "model-a")
+        tokens["a"] = tok
+        a_reserved.set()
+        assert b_reserved.wait(timeout=5.0)
+        assert tok is not None
+        assert budget.release_slot(tok) is True
+        assert budget.release_slot(tok) is False
+
+    def thread_b():
+        assert a_reserved.wait(timeout=5.0)
+        tok = budget.reserve_slot("browser_search", "model-b")
+        tokens["b"] = tok
+        b_reserved.set()
+
+    ta = threading.Thread(target=thread_a)
+    tb = threading.Thread(target=thread_b)
+    ta.start()
+    tb.start()
+    ta.join(timeout=5.0)
+    tb.join(timeout=5.0)
+    assert not ta.is_alive() and not tb.is_alive()
+
+    assert tokens["a"] == 1
+    assert tokens["b"] == 2
+    assert budget.spent() == 1
+    assert budget.remaining() == 4
+    assert budget.rejected() == 1
+    assert budget.ledger() == [{"seq": 2, "channel": "browser_search", "model": "model-b"}]
+
+    tok_c = budget.reserve_slot("llm_chat", "model-c")
+    assert tok_c == 3
+    assert budget.spent() == 2
+    assert budget.remaining() == 3
+    assert budget.ledger() == [
+        {"seq": 2, "channel": "browser_search", "model": "model-b"},
+        {"seq": 3, "channel": "llm_chat", "model": "model-c"},
+    ]
