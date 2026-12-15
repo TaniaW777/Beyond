@@ -22,3 +22,6 @@ Thumbs.db
 
 # experiment artifacts may contain fetched content — keep out of git
 phase0.5/*.json
+
+# local assistant guidance — keep untracked locally
+CLAUDE.md
