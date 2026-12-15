@@ -30,6 +30,7 @@ class Settings:
     discovery_token_budget: int = 200_000
     session_ttl_seconds: int = 3_600
     cors_origins: list[str] = field(default_factory=list)
+    groq_call_budget: int | None = None
     # Phase 2B S2 (§11.2.4): 0 = use the TCP peer address. N > 0 = use the N-th
     # X-Forwarded-For entry from the right. Only set it behind N real trusted
     # proxies: otherwise any client can fake its address and escape per-IP limits.
@@ -56,6 +57,11 @@ class Settings:
         hops = self.trusted_proxy_hops
         if isinstance(hops, bool) or not isinstance(hops, int) or hops < 0:
             errors.append("TRUSTED_PROXY_HOPS must be a whole number >= 0")
+        call_budget = self.groq_call_budget
+        if call_budget is not None and (
+            isinstance(call_budget, bool) or not isinstance(call_budget, int) or call_budget < 0
+        ):
+            errors.append("GROQ_CALL_BUDGET must be a whole number >= 0")
         if errors:
             raise ConfigError("; ".join(errors))
 
@@ -71,7 +77,19 @@ def load_settings() -> Settings:
         session_ttl_seconds=int(os.environ.get("SESSION_TTL_SECONDS", 3_600)),
         cors_origins=[o.strip() for o in origins_raw.split(",") if o.strip()],
         trusted_proxy_hops=_parse_hops(os.environ.get("TRUSTED_PROXY_HOPS", "0")),
+        groq_call_budget=_parse_optional_nonneg_int(os.environ.get("GROQ_CALL_BUDGET", "")),
     )
+
+
+def _parse_optional_nonneg_int(raw: str):
+    """None when unset/blank, whole int when valid, or raw string for validate()."""
+    raw = (raw or "").strip()
+    if raw == "":
+        return None
+    try:
+        return int(raw, 10)
+    except ValueError:
+        return raw
 
 
 def _parse_hops(raw: str):
