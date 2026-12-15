@@ -119,7 +119,8 @@ class EvidenceExtractor:
                                            max_tokens=3000, json_mode=True,
                                            exclude=excluded or None)
             except QuotaExhaustedError as e:
-                if excluded:
+                err_msg = str(e).lower()
+                if excluded and not ("ceiling reached" in err_msg or "request limit reached" in err_msg):
                     # every remaining provider was excluded after malformed
                     # output: a bad-output failure, not temporary capacity
                     return ExtractionOutcome(

@@ -523,11 +523,86 @@ def client_ip(request, trusted_hops: int = 0) -> str:
     return entries[-trusted_hops]
 
 
+class GroqCallBudget:
+    """Thread-safe atomic counter limiting total outgoing Groq HTTP requests.
+
+    When ``max_calls`` is None (default outside budgeted runs), calls are tracked
+    without blocking. When configured to an integer >= 0, ``reserve_slot()`` /
+    ``reserve()`` denies any attempt that would exceed ``max_calls`` before an
+    HTTP call is made. Each accepted reservation receives a unique monotonic
+    ``seq`` ID so rollback removes only the caller's own reservation.
+    """
+
+    def __init__(self, max_calls: Optional[int] = None):
+        self.max_calls = max(0, int(max_calls)) if max_calls is not None else None
+        self._lock = threading.Lock()
+        self._calls = 0
+        self._rejected = 0
+        self._next_seq = 0
+        self._ledger: list[dict[str, str | int]] = []
+
+    def reserve_slot(self, channel: str = "groq", model: str = "") -> Optional[int]:
+        """Atomically reserve one call slot and return its unique reservation ID, or None."""
+        with self._lock:
+            if self.max_calls is not None and self._calls >= self.max_calls:
+                self._rejected += 1
+                return None
+            self._next_seq += 1
+            seq = self._next_seq
+            self._calls += 1
+            self._ledger.append({
+                "seq": seq,
+                "channel": str(channel),
+                "model": str(model),
+            })
+            return seq
+
+    def reserve(self, channel: str = "groq", model: str = "") -> bool:
+        return self.reserve_slot(channel, model) is not None
+
+    def release_slot(self, reservation_id: int, *, count_as_rejected: bool = True) -> bool:
+        """Roll back only the exact reservation identified by ``reservation_id``."""
+        with self._lock:
+            for idx in range(len(self._ledger) - 1, -1, -1):
+                if self._ledger[idx]["seq"] == reservation_id:
+                    del self._ledger[idx]
+                    if self._calls > 0:
+                        self._calls -= 1
+                    if count_as_rejected:
+                        self._rejected += 1
+                    return True
+            return False
+
+    def record_rejected(self) -> None:
+        """Record a call rejected by an external ceiling before reserving a slot."""
+        with self._lock:
+            self._rejected += 1
+
+    def spent(self) -> int:
+        with self._lock:
+            return self._calls
+
+    def rejected(self) -> int:
+        with self._lock:
+            return self._rejected
+
+    def remaining(self) -> Optional[int]:
+        with self._lock:
+            if self.max_calls is None:
+                return None
+            return max(0, self.max_calls - self._calls)
+
+    def ledger(self) -> list[dict[str, str | int]]:
+        with self._lock:
+            return [dict(entry) for entry in self._ledger]
+
+
 # --- process-wide instances and getters (looked up at call time) -----------------
 
 _limiter = Limiter(enabled=True)
 _slots = Slots()
 _search_budget = SearchBudget()
+_groq_call_budget = GroqCallBudget()
 
 
 def get_limiter() -> Limiter:
@@ -542,10 +617,21 @@ def get_search_budget() -> SearchBudget:
     return _search_budget
 
 
+def get_groq_call_budget() -> GroqCallBudget:
+    return _groq_call_budget
+
+
 def configure_search_budget(total: int) -> None:
     """Called once by main.py with DISCOVERY_TOKEN_BUDGET."""
     global _search_budget
     _search_budget = SearchBudget(total)
+
+
+def configure_groq_call_budget(max_calls: Optional[int] = None) -> GroqCallBudget:
+    """Configure the process-lifetime outgoing Groq HTTP request budget at startup."""
+    global _groq_call_budget
+    _groq_call_budget = GroqCallBudget(max_calls)
+    return _groq_call_budget
 
 
 def status() -> dict:

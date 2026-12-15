@@ -692,3 +692,433 @@ def test_search_budget_threshold_below_12000():
     assert big.exhausted()
     assert Settings(discovery_token_budget=8_000).search_budget_threshold == 8_000
     assert Settings().search_budget_threshold == 12_000
+
+
+# --- permanent GroqCallBudget & transport enforcement ------------------------
+
+class _MockHttpJsonResponse:
+    def __init__(self, payload: dict):
+        import json
+        self._body = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+def _mock_http_err(code: int, *, headers: dict[str, str] | None = None, body: bytes = b""):
+    import io
+    import urllib.error
+    return urllib.error.HTTPError(
+        url="https://api.groq.com/openai/v1/chat/completions",
+        code=code,
+        msg=f"HTTP {code}",
+        hdrs=headers or {},
+        fp=io.BytesIO(body),
+    )
+
+
+def test_startup_wires_groq_call_budget_from_env(monkeypatch):
+    """main.py startup wiring honors GROQ_CALL_BUDGET=30 and leaves unset uncapped."""
+    import backend.app.main as main_mod
+    from backend.app.config import load_settings
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GROQ_CALL_BUDGET", "30")
+    s30 = load_settings()
+    main_mod._apply_startup_budgets(s30)
+    assert L.get_groq_call_budget().max_calls == 30
+    assert L.get_groq_call_budget().remaining() == 30
+
+    monkeypatch.delenv("GROQ_CALL_BUDGET", raising=False)
+    s_default = load_settings()
+    main_mod._apply_startup_budgets(s_default)
+    assert L.get_groq_call_budget().max_calls is None
+    assert L.get_groq_call_budget().remaining() is None
+
+
+def test_zero_groq_call_budget_blocks_all_outgoing_requests(monkeypatch):
+    from backend.app.discovery.base import DiscoveryService
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.schemas import DiscoveryStatus
+
+    L.configure_groq_call_budget(0)
+    urlopen_calls = 0
+
+    def fail_if_called(req, timeout=180):
+        nonlocal urlopen_calls
+        urlopen_calls += 1
+        raise AssertionError("urlopen must never be reached when budget is 0")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail_if_called)
+
+    chain = LLMChain([GroqProvider("openai/gpt-oss-120b", "fake-key")], sleep_fn=lambda _s: None)
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "hi"}])
+
+    search = GroqSearchProvider("fake-key")
+    with pytest.raises(SharedSearchBudgetExhaustedError):
+        search.discover("q")
+
+    svc = DiscoveryService(primary=search)
+    res = svc.discover_run([{"theme": "scholarship:funded", "query": "q1"}])
+    assert res.status == DiscoveryStatus.BUDGET_EXHAUSTED
+    assert urlopen_calls == 0
+    assert L.get_groq_call_budget().spent() == 0
+    assert L.get_groq_call_budget().rejected() == 3
+
+
+def test_groq_call_budget_30_blocks_31st_and_prevents_bypass_across_pipeline(monkeypatch):
+    """ProfileAnalyzer (repair), GroqSearchProvider (429 retry), EvidenceExtractor (repair+failover),
+    and AdvisorService share one GroqCallBudget(30); attempt #31 is blocked BEFORE urlopen."""
+    import json
+    from types import SimpleNamespace
+    from backend.app.advisor.chat import AdvisorError, AdvisorService
+    from backend.app.analysis.profile_analyzer import ProfileAnalyzer
+    from backend.app.discovery.base import DiscoveryService
+    from backend.app.discovery.groq_search import GroqSearchProvider
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.schemas import DiscoveryStatus, ProfileInput
+    from backend.app.verification.extract import EvidenceExtractor
+
+    budget = L.configure_groq_call_budget(30)
+    urlopen_calls = 0
+
+    profile_json = json.dumps({
+        "summary": "CS student seeking funded ML Master's.",
+        "user_evidence": [{"kind": "degree", "value": "BSc CS"}],
+        "goals": ["Funded Master's in ML"],
+        "constraints": [],
+        "signal_to_explore": [],
+        "section_assessments": {},
+        "preparation_priorities": [],
+        "profile_uncertainties": [],
+        "search_signals": {
+            "target_field": "Machine Learning",
+            "target_degree": "Master's",
+            "funding_requirement": "fully funded",
+            "objectives": [{
+                "id": "o1",
+                "type": "degree_program",
+                "field": "Machine Learning",
+                "level": "Master's",
+                "compensation": "paid",
+                "horizon": "now",
+                "quote": "A fully funded Master's in ML",
+                "source_fields": ["immediate_priority"],
+            }],
+        },
+    })
+    verify_json = json.dumps({
+        "evidence": [{
+            "category": "funding",
+            "value": "full tuition waiver and stipend",
+            "snippet": "full tuition waiver and stipend",
+            "explicit": True,
+        }]
+    })
+    advisor_json = json.dumps({"answer": "Apply to c1."})
+
+    def fake_urlopen(req, timeout=180):
+        nonlocal urlopen_calls
+        urlopen_calls += 1
+        payload = json.loads(req.data.decode("utf-8"))
+        if payload.get("tools"):
+            if urlopen_calls == 4:
+                raise _mock_http_err(429, headers={"Retry-After": "1"})
+            return _MockHttpJsonResponse({
+                "choices": [{
+                    "message": {
+                        "role": "assistant",
+                        "content": '```json\n[{"name": "ML Scholarship", "url": "https://example.edu/ml"}]\n```',
+                    },
+                }],
+                "usage": {"total_tokens": 50},
+            })
+        system_prompt = (payload.get("messages") or [{}])[0].get("content", "")
+        if "strategic profile analyst" in system_prompt:
+            if urlopen_calls == 1:
+                raise _mock_http_err(429)  # retry consumes #1 before succeeding on #2 or failover #3
+            if urlopen_calls == 2:
+                return _MockHttpJsonResponse({"choices": [{"message": {"content": "{bad"}}]})
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": profile_json}}]})
+        if "strategic education & opportunity advisor" in system_prompt:
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": advisor_json}}]})
+        if "verify" in system_prompt.lower() or "claims" in system_prompt.lower():
+            if urlopen_calls == 6:
+                return _MockHttpJsonResponse({"choices": [{"message": {"content": "{bad"}}]})
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": verify_json}}]})
+        return _MockHttpJsonResponse({"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    chain = LLMChain(
+        [
+            GroqProvider("openai/gpt-oss-120b", "fake-key"),
+            GroqProvider("openai/gpt-oss-20b", "fake-key"),
+        ],
+        sleep_fn=lambda _s: None,
+    )
+    # 1-3: ProfileAnalyzer (429 retry + malformed JSON repair/failover)
+    analysis = ProfileAnalyzer(chain).analyze(ProfileInput(immediate_priority="A fully funded Master's in ML"))
+    assert analysis.search_signals.target_field == "Machine Learning"
+
+    # 4-5: GroqSearchProvider (429 retry + success)
+    search = GroqSearchProvider("fake-key")
+    svc = DiscoveryService(primary=search)
+    dres = svc.discover_run([{"theme": "degree:funded", "query": "funded ML masters"}])
+    assert dres.status == DiscoveryStatus.SUCCESS
+
+    # 6-7: EvidenceExtractor (malformed JSON -> repair/failover)
+    extractor = EvidenceExtractor(chain, max_repair_attempts=1)
+    outcome = extractor.extract_detailed("full tuition waiver and stipend", "https://example.edu/ml", True)
+    assert len(outcome.drafts) == 1
+
+    # 8: AdvisorService
+    advisor = AdvisorService(chain)
+    adv_resp = advisor.chat(
+        SimpleNamespace(data={"chat": []}),
+        "Should I apply?",
+        'DATA\nrecommended_application_target_ids: ["c1"]\nDATA',
+        {"c1"},
+        None,
+        recommended_ids={"c1"},
+    )
+    assert "c1" in adv_resp.answer
+    assert urlopen_calls == 8
+    assert budget.spent() == 8
+
+    # Consume calls 9..30 across chat & search
+    while budget.spent() < 29:
+        chain.complete([{"role": "user", "content": "ping"}])
+    assert svc.discover_run([{"theme": "degree:funded", "query": "q30"}]).status == DiscoveryStatus.SUCCESS
+    assert urlopen_calls == 30
+    assert budget.spent() == 30
+    assert budget.remaining() == 0
+
+    # Attempt #31 across LLMChain, Verification, Advisor, and Discovery must block BEFORE urlopen
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "ping 31"}])
+    v31 = extractor.extract_detailed("full tuition waiver", "https://example.edu/ml", True)
+    assert v31.transient is True
+    with pytest.raises(AdvisorError):
+        advisor.chat(
+            SimpleNamespace(data={"chat": []}),
+            "Follow-up?",
+            'DATA\nrecommended_application_target_ids: ["c1"]\nDATA',
+            {"c1"},
+            None,
+            recommended_ids={"c1"},
+        )
+    res_31 = svc.discover_run([{"theme": "degree:funded", "query": "q31"}])
+    assert res_31.status == DiscoveryStatus.BUDGET_EXHAUSTED
+    assert res_31.shared_budget_stopped is True
+    assert urlopen_calls == 30
+
+
+def test_failed_transport_does_not_refund_reserved_slot(monkeypatch):
+    """An accepted reservation that enters urlopen stays consumed even on HTTP 500 or URLError."""
+    import urllib.error
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+
+    budget = L.configure_groq_call_budget(2)
+
+    calls = 0
+
+    def failing_urlopen(req, timeout=180):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise _mock_http_err(500)
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr("urllib.request.urlopen", failing_urlopen)
+
+    chain = LLMChain([GroqProvider("openai/gpt-oss-120b", "fake-key")], sleep_fn=lambda _s: None)
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "hi"}])
+    assert calls == 2
+    assert budget.spent() == 2
+    assert budget.remaining() == 0
+
+    with pytest.raises(SharedSearchBudgetExhaustedError):
+        GroqSearchProvider("fake-key").discover("q")
+    assert calls == 2
+
+
+def test_per_request_budget_blocks_verification_cascade_and_retries_atomically(monkeypatch):
+    """Multi-attempt EvidenceExtractor + LLMChain fallback/retry halts BEFORE urlopen exceeding max_calls."""
+    from backend.app.llm.base import LLMChain
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.verification.extract import EvidenceExtractor
+
+    budget = L.configure_groq_call_budget(19)
+    for idx in range(15):
+        assert budget.reserve_slot("seed", f"seed-{idx}") is not None
+
+    urlopen_attempts: list[str] = []
+
+    def fake_urlopen(req, timeout=180):
+        import json
+        payload = json.loads(req.data.decode("utf-8"))
+        urlopen_attempts.append(payload["model"])
+        if len(urlopen_attempts) in (1, 3):
+            raise _mock_http_err(429, headers={"Retry-After": "1"})
+        return _MockHttpJsonResponse({
+            "choices": [{"message": {"content": "not valid json"}}],
+            "usage": {"total_tokens": 50},
+        })
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    chain = LLMChain(
+        [
+            GroqProvider("openai/gpt-oss-120b", "fake-key"),
+            GroqProvider("openai/gpt-oss-20b", "fake-key"),
+            GroqProvider("qwen/qwen3.8-27b", "fake-key"),
+        ],
+        sleep_fn=lambda _s: None,
+    )
+    extractor = EvidenceExtractor(chain, max_repair_attempts=2)
+    outcome = extractor.extract_detailed(
+        "Official scholarship page text covering full tuition.",
+        "https://example.edu/scholarship",
+        True,
+    )
+
+    assert len(urlopen_attempts) == 4
+    assert outcome.transient is True
+    assert "limit reached" in (outcome.warning or "").lower()
+    assert budget.spent() == 19
+    assert budget.remaining() == 0
+
+
+def test_concurrent_llm_and_browser_search_cannot_exceed_groq_call_budget(monkeypatch):
+    """20 concurrent LLM + browser_search threads against max_calls=10 execute exactly 10 urlopens."""
+    import json
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+
+    budget = L.configure_groq_call_budget(10)
+    lock = threading.Lock()
+    executed: list[tuple[str, str]] = []
+    outcomes: list[bool] = []
+    barrier = threading.Barrier(20)
+
+    def fake_urlopen(req, timeout=180):
+        payload = json.loads(req.data.decode("utf-8"))
+        channel = "browser_search" if payload.get("tools") else "llm_chat"
+        with lock:
+            executed.append((channel, payload["model"]))
+        if channel == "browser_search":
+            return _MockHttpJsonResponse({
+                "choices": [{"message": {"role": "assistant", "content": "[]"}}],
+                "usage": {"total_tokens": 50},
+            })
+        return _MockHttpJsonResponse({
+            "choices": [{"message": {"content": "ok"}}],
+            "usage": {"total_tokens": 10},
+        })
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    def _run_llm(idx: int):
+        chain = LLMChain([GroqProvider(f"model-llm-{idx}", "fake-key")], sleep_fn=lambda _s: None)
+        barrier.wait(timeout=5.0)
+        try:
+            chain.complete([{"role": "user", "content": "hi"}])
+            with lock:
+                outcomes.append(True)
+        except QuotaExhaustedError:
+            with lock:
+                outcomes.append(False)
+
+    def _run_search(idx: int):
+        search = GroqSearchProvider("fake-key", model=f"model-search-{idx}")
+        barrier.wait(timeout=5.0)
+        try:
+            search.discover(f"query {idx}")
+            with lock:
+                outcomes.append(True)
+        except SharedSearchBudgetExhaustedError:
+            with lock:
+                outcomes.append(False)
+
+    threads = [
+        *[threading.Thread(target=_run_llm, args=(i,)) for i in range(10)],
+        *[threading.Thread(target=_run_search, args=(i,)) for i in range(10)],
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5.0)
+        assert not t.is_alive()
+
+    assert outcomes.count(True) == 10
+    assert outcomes.count(False) == 10
+    assert len(executed) == 10
+    assert budget.spent() == 10
+    assert budget.rejected() == 10
+    assert budget.remaining() == 0
+    ledger = budget.ledger()
+    assert len(ledger) == 10
+    assert [e["seq"] for e in ledger] == list(range(1, 11))
+    assert {(e["channel"], e["model"]) for e in ledger} == set(executed)
+
+
+def test_release_slot_ownership_preserves_later_thread_reservation_deterministically():
+    """Reproduces the A-reserves -> B-reserves -> A-rolls-back race using Events."""
+    budget = L.GroqCallBudget(max_calls=5)
+    a_reserved = threading.Event()
+    b_reserved = threading.Event()
+    tokens: dict[str, int | None] = {}
+
+    def thread_a():
+        tok = budget.reserve_slot("llm_chat", "model-a")
+        tokens["a"] = tok
+        a_reserved.set()
+        assert b_reserved.wait(timeout=5.0)
+        assert tok is not None
+        assert budget.release_slot(tok) is True
+        assert budget.release_slot(tok) is False
+
+    def thread_b():
+        assert a_reserved.wait(timeout=5.0)
+        tok = budget.reserve_slot("browser_search", "model-b")
+        tokens["b"] = tok
+        b_reserved.set()
+
+    ta = threading.Thread(target=thread_a)
+    tb = threading.Thread(target=thread_b)
+    ta.start()
+    tb.start()
+    ta.join(timeout=5.0)
+    tb.join(timeout=5.0)
+    assert not ta.is_alive() and not tb.is_alive()
+
+    assert tokens["a"] == 1
+    assert tokens["b"] == 2
+    assert budget.spent() == 1
+    assert budget.remaining() == 4
+    assert budget.rejected() == 1
+    assert budget.ledger() == [{"seq": 2, "channel": "browser_search", "model": "model-b"}]
+
+    tok_c = budget.reserve_slot("llm_chat", "model-c")
+    assert tok_c == 3
+    assert budget.spent() == 2
+    assert budget.remaining() == 3
+    assert budget.ledger() == [
+        {"seq": 2, "channel": "browser_search", "model": "model-b"},
+        {"seq": 3, "channel": "llm_chat", "model": "model-c"},
+    ]

@@ -32,3 +32,4 @@ def _s2_limits_isolation(monkeypatch):
     monkeypatch.setattr(limits, "_slots", limits.Slots())
     monkeypatch.setattr(limits, "_search_budget",
                         limits.SearchBudget(m.settings.discovery_token_budget))
+    monkeypatch.setattr(limits, "_groq_call_budget", limits.GroqCallBudget(None))

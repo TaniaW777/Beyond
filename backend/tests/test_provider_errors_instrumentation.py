@@ -486,11 +486,11 @@ def test_http_400_structured_tool_execution_logged_safely_without_retry(caplog):
     assert exc_info.value.failure_kind == "tool_execution"
     assert exc_info.value.error_type == "invalid_request_error"
     assert exc_info.value.error_code == "tool_use_failed"
-    assert provider.last_bad_request_info == {
-        "kind": "tool_execution",
-        "error_type": "invalid_request_error",
-        "error_code": "tool_use_failed",
-    }
+    assert provider.last_bad_request_info["kind"] == "tool_execution"
+    assert provider.last_bad_request_info["error_type"] == "invalid_request_error"
+    assert provider.last_bad_request_info["error_code"] == "tool_use_failed"
+    assert provider.last_bad_request_info["has_json"] is True
+    assert provider.last_bad_request_info["has_failed_generation"] is True
 
     log_blob = "\n".join(r.getMessage() for r in caplog.records)
     assert "kind=tool_execution" in log_blob
@@ -620,3 +620,64 @@ def test_http_429_above_threshold_compound_wait_is_recorded_without_retry(caplog
     assert "will_retry=False" in log_blob
     assert "gsk_secret_token" not in log_blob
     assert "secret rate limit raw body" not in log_blob
+
+
+def test_http_400_after_429_retry_classifies_failed_gen_gzip_and_html_safely(caplog):
+    import gzip
+    import logging
+
+    provider = GroqSearchProvider("gsk_secret_key")
+
+    # 1. 429 (wait 8s) -> sleep -> gzipped JSON 400 with failed_generation but no error.code
+    err_429 = _make_http_error(
+        429,
+        "Too Many Requests",
+        headers={"Retry-After": "8", "x-ratelimit-remaining-tokens": "48"},
+    )
+    gz_body = gzip.compress(json.dumps({
+        "error": {
+            "message": "Failed to call a function. private query detail",
+            "failed_generation": "secret tool args",
+        }
+    }).encode("utf-8"))
+    err_400_gz = _make_http_error(
+        400,
+        "Bad Request",
+        headers={"Content-Type": "application/json; charset=utf-8", "Content-Encoding": "gzip"},
+        body=gz_body,
+    )
+
+    with caplog.at_level(logging.WARNING, logger="backend.app.discovery.groq_search"):
+        with patch.object(provider, "_execute_request", side_effect=[err_429, err_400_gz]) as mock_exec:
+            with patch("time.sleep") as mock_sleep:
+                svc = DiscoveryService(primary=provider)
+                res = svc.discover_run([{"theme": "internship:direct", "query": "private internship query", "objective_id": "o2"}])
+
+    assert mock_exec.call_count == 2
+    mock_sleep.assert_called_once_with(8.0)
+    assert res.query_runs[0].http_status == 400
+    assert res.query_runs[0].attempts == 2
+    assert res.query_runs[0].retry_after_s == 8
+    assert provider.last_bad_request_info["kind"] == "tool_execution"
+    assert provider.last_bad_request_info["has_failed_generation"] is True
+    assert provider.last_bad_request_info["has_json"] is True
+
+    # 2. Non-JSON HTML 400 (e.g. proxy/edge block) reports content type safely without logging HTML
+    err_html = _make_http_error(
+        400,
+        "Bad Request",
+        headers={"Content-Type": "text/html"},
+        body=b"<html><body>Direct IP access is not allowed private-secret</body></html>",
+    )
+    with patch.object(provider, "_execute_request", side_effect=err_html):
+        with pytest.raises(ProviderBadRequestError) as exc_html:
+            provider.discover("q")
+    assert exc_html.value.failure_kind == "bad_request"
+    assert provider.last_bad_request_info["has_json"] is False
+    assert provider.last_bad_request_info["content_type"] == "text_html"
+
+    log_blob = "\n".join(r.getMessage() for r in caplog.records)
+    assert "private query detail" not in log_blob
+    assert "secret tool args" not in log_blob
+    assert "private-secret" not in log_blob
+    assert "gsk_secret_key" not in log_blob

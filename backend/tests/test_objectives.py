@@ -282,3 +282,54 @@ def test_all_canonical_objective_types_supported_and_invalid_coerced():
     )
     assert len(validated_bad) == 1
     assert validated_bad[0].type == ObjectiveType.OTHER
+
+
+def test_career_goal_supplementation_and_unsearched_horizon_preservation():
+    """Journey 2 scenario: immediate Master's + internship alongside long-term researcher goal."""
+    from backend.app.discovery.queries import QueryGenerator
+
+    profile = ProfileInput(
+        immediate_priority="A funded Master's degree in Machine Learning or a paid summer ML research internship",
+        target_fields_specializations=["Machine Learning"],
+        career_goals=["Within five to ten years, work as an applied machine learning researcher focusing on reliable AI systems."],
+    )
+    # Simulate LLM returning only the 2 immediate objectives and omitting career_goals
+    raw = [
+        Objective(
+            id="raw1",
+            type="degree_program",
+            field="Machine Learning",
+            level="Master's",
+            compensation="paid",
+            horizon="now",
+            quote="A funded Master's degree in Machine Learning",
+            source_fields=["immediate_priority"],
+        ),
+        Objective(
+            id="raw2",
+            type="internship",
+            field="Machine Learning",
+            compensation="paid",
+            horizon="now",
+            quote="a paid summer ML research internship",
+            source_fields=["immediate_priority"],
+        ),
+    ]
+    objs = validate_objectives(raw, profile)
+    assert len(objs) == 3
+    masters = next(o for o in objs if o.type == "degree_program")
+    intern = next(o for o in objs if o.type == "internship")
+    career = next(o for o in objs if "career_goals" in o.source_fields)
+    assert masters.horizon == "now"
+    assert intern.horizon == "now"
+    assert career.type == "research_position"
+    assert career.horizon == "later"
+
+    analysis = ProfileAnalysis(search_signals={"target_field": "Machine Learning", "target_degree": "Master's", "funding_requirement": "funded", "objectives": objs})
+    intent = SearchIntent.from_analysis(analysis)
+    assert [o.id for o in intent.objectives] == [masters.id, intern.id]
+    assert [o.id for o in intent.unsearched_objectives] == [career.id]
+
+    queries = QueryGenerator(max_queries=4).generate(intent)
+    assert all(q["objective_id"] in {masters.id, intern.id} for q in queries)
+    assert [o.id for o in intent.unsearched_objectives] == [career.id]

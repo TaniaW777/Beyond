@@ -307,6 +307,36 @@ _GRADUATE_LEVEL_RE = re.compile(
 )
 _MASTERS_LEVEL_RE = re.compile(r"\b(?:master|masters|master s|msc|m sc|meng|mphil|mres)\b")
 _UNDERGRAD_LEVEL_RE = re.compile(r"\b(?:undergraduate|bachelor|bachelors|bachelor s|bsc|b sc|high school)\b")
+_UNFUNDED_EVIDENCE_RE = re.compile(
+    r"\b(?:self[- ]?funded|unfunded|no funding|no scholarship|not funded|without funding|no financial aid|fee[- ]?paying only)\b"
+)
+
+
+def profile_requires_funding(profile: Any) -> bool:
+    """Return True if profile constraints, search signals, or active funding/degree objectives require funding."""
+    constraints = getattr(profile, "constraints", None) or []
+    for c in constraints:
+        kind = getattr(c, "kind", None)
+        kind_val = getattr(kind, "value", str(kind)) if kind is not None else ""
+        if kind_val == "funding_requirement" and getattr(c, "explicitly_stated", False):
+            val = norm_text(getattr(c, "value", None) or "")
+            if not _SELF_FUNDED_RE.search(val):
+                return True
+
+    signals = getattr(profile, "search_signals", None)
+    if signals is not None:
+        freq = norm_text(getattr(signals, "funding_requirement", None) or "")
+        if freq and not _SELF_FUNDED_RE.search(freq) and _FUNDING_INTENT_RE.search(freq):
+            return True
+        objs = getattr(signals, "objectives", None) or []
+        active = [o for o in objs if getattr(o, "horizon", "now") == "now"] or objs
+        for o in active:
+            otype = str(getattr(o, "type", "") or "")
+            if otype in ("degree_program", "scholarship", "fellowship", "grant"):
+                q = norm_text(getattr(o, "quote", None) or "")
+                if q and not _SELF_FUNDED_RE.search(q) and _FUNDING_INTENT_RE.search(q):
+                    return True
+    return False
 
 
 def degree_program_funding_intent(

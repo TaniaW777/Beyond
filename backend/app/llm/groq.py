@@ -9,15 +9,18 @@ chunked by callers.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import urllib.error
 import urllib.request
 
 import http.client
 
+from .. import limits
 from .base import (AuthError, LLMProvider, LLMResponse,
-                   ProviderUnavailableError, RateLimitError)
-from ._dq9_meter import reserve_groq_call
+                   ProviderUnavailableError, QuotaExhaustedError, RateLimitError)
+
+logger = logging.getLogger(__name__)
 
 _API_URL = "https://api.groq.com/openai/v1/chat/completions"
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeyondApp/0.1"
@@ -48,11 +51,13 @@ class GroqProvider(LLMProvider):
                      "User-Agent": _UA})
         t0 = time.time()
         try:
-            reserve_groq_call(
-                "llm_chat",
-                self.model,
-                ceiling_error=AuthError(f"DQ9 live call ceiling reached ({self.model})"),
-            )
+            budget = limits.get_groq_call_budget()
+            if budget.reserve_slot("llm_chat", self.model) is None:
+                logger.warning(
+                    "Groq outgoing call BLOCKED by call budget (%d/%s) channel=llm_chat model=%s",
+                    budget.spent(), budget.max_calls, self.model,
+                )
+                raise QuotaExhaustedError(f"Groq request limit reached ({self.model})")
             with urllib.request.urlopen(req, timeout=180) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:

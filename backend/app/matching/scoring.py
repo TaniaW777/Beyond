@@ -12,6 +12,7 @@ from ..schemas import (ActionabilityStatus, ClaimStatus, EligibilityStatus,
                        RequirementMatch, RequirementStatus, VerifiedOpportunity,
                        utcnow)
 from .matcher import RequirementMatcher, _claim, _row
+from .normalize import _UNFUNDED_EVIDENCE_RE
 from ..schemas import ClaimCategory
 
 # relative dimension weights (preserved intact; normalized over TOTAL_WEIGHT = 105)
@@ -109,6 +110,8 @@ def funding_fit_of(rows: list[RequirementMatch], v: VerifiedOpportunity) -> Fund
     val = ((claim.value or "") + " " + (claim.quote or "")).lower()
     if frow and frow.status == RequirementStatus.SUPPORTED and "full" in val:
         return FundingFit.FULLY_FUNDED_INDICATED
+    if _UNFUNDED_EVIDENCE_RE.search(val):
+        return FundingFit.NO_FUNDING_EVIDENCE
     if any(w in val for w in ("tuition", "stipend", "living", "travel", "accommodation")):
         return FundingFit.PARTIALLY_FUNDED_INDICATED
     if any(w in val for w in ("scholarship", "funding", "award")):

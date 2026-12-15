@@ -1067,3 +1067,98 @@ def test_unfunded_degree_program_does_not_globally_admit_scholarships_or_researc
         candidate_text="Graduate Research Assistantship in ML",
     )
 
+
+def test_funding_requirement_from_search_signals_and_objectives_propagates_to_matcher():
+    """When search_signals.funding_requirement or funded Master's quote sets funding need
+    (without a separate p.constraints entry), matcher/scoring/ranking honor it cleanly."""
+    obj = Objective(
+        id="o1",
+        type="degree_program",
+        field="Machine Learning",
+        level="Master's",
+        compensation="paid",
+        horizon="now",
+        quote="A funded Master's degree in Machine Learning",
+        source_fields=["immediate_priority"],
+    )
+    # Note: make_profile() leaves p.constraints empty by default
+    p = make_profile(
+        objectives=[obj],
+        target_degree="Master's",
+        funding_requirement="funded",
+    )
+    assert p.constraints == []
+
+    # 1. Fully funded evidence -> SUPPORTED, no "does not state funding" caveat
+    v_full = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "full tuition fee waiver and a stipend"),
+        ],
+        name="Example Full MSc Scholarship",
+        cid="c_full",
+        raw="Master's scholarship in ML",
+    )
+    m_full = SVC.match_one(p, v_full)
+    f_full = next(r for r in m_full.requirement_matches if r.category == "funding")
+    assert f_full.status == RequirementStatus.SUPPORTED
+    assert f_full.candidate_evidence == "funding required"
+    assert "does not state funding" not in f_full.explanation
+    assert m_full.funding_fit == FundingFit.FULLY_FUNDED_INDICATED
+
+    # 2. Partial funding evidence -> PARTIAL, no false caveat
+    v_partial = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "scholarship"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "partial tuition waiver available"),
+        ],
+        name="Example Partial MSc Award",
+        cid="c_part",
+        raw="Master's scholarship in ML",
+    )
+    m_partial = SVC.match_one(p, v_partial)
+    f_part = next(r for r in m_partial.requirement_matches if r.category == "funding")
+    assert f_part.status == RequirementStatus.PARTIAL
+    assert "does not state funding" not in f_part.explanation
+    assert m_partial.funding_fit == FundingFit.PARTIALLY_FUNDED_INDICATED
+
+    # 3. Unknown funding -> UNKNOWN, never fully funded
+    v_unk = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "degree_program"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+        ],
+        name="Graduate Research Assistantship in ML",
+        cid="c_unk",
+    )
+    m_unk = SVC.match_one(p, v_unk)
+    f_unk = next(r for r in m_unk.requirement_matches if r.category == "funding")
+    assert f_unk.status == RequirementStatus.UNKNOWN
+    assert f_unk.candidate_evidence == "funding required"
+    assert m_unk.funding_fit == FundingFit.NO_FUNDING_EVIDENCE
+
+    # 4. Explicitly unfunded / no-scholarship opportunity -> CONTRADICTED (never PARTIAL)
+    v_unfunded = make_vopp(
+        [
+            make_claim(ClaimCategory.PROGRAM_TYPE, "degree_program"),
+            make_claim(ClaimCategory.DEGREE_LEVEL, "Master's"),
+            make_claim(ClaimCategory.FIELD, "Machine Learning"),
+            make_claim(ClaimCategory.FUNDING, "self-funded; no scholarship or funding available"),
+        ],
+        name="Self-Funded MSc ML",
+        cid="c_unfunded",
+    )
+    m_unfunded = SVC.match_one(p, v_unfunded)
+    f_unfunded = next(r for r in m_unfunded.requirement_matches if r.category == "funding")
+    assert f_unfunded.status == RequirementStatus.CONTRADICTED
+    assert m_unfunded.funding_fit == FundingFit.NO_FUNDING_EVIDENCE
+
+    # Ranking honors funding preference without requiring duplicate p.constraints entries
+    ranked = rank([m_unfunded, m_partial, m_full], p)
+    assert [m.candidate_id for m in ranked] == ["c_full", "c_part", "c_unfunded"]
+

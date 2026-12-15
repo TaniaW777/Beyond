@@ -11,6 +11,7 @@ DQ4: Robust candidate extraction using extraction.extract_candidates.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import math
@@ -22,7 +23,6 @@ import urllib.request
 from typing import Any, Optional
 
 from .. import limits
-from ..llm._dq9_meter import capture_q8_structure, reserve_groq_call
 from ..schemas import OpportunityCandidate
 from .base import (
     DiscoveryProvider,
@@ -85,11 +85,19 @@ def _sanitize_error_tag(value: Any, max_len: int = 64) -> Optional[str]:
 
 
 def _read_http_error_text(err: urllib.error.HTTPError, max_bytes: int = 8192) -> str:
-    """Safely read up to max_bytes from an HTTPError body without raising."""
+    """Safely read up to max_bytes from an HTTPError body (handling gzip) without raising."""
     try:
         raw = err.read(max_bytes)
         if not raw:
             return ""
+        enc = ""
+        if getattr(err, "headers", None):
+            enc = str(err.headers.get("Content-Encoding") or "").lower()
+        if "gzip" in enc or raw[:2] == b"\x1f\x8b":
+            try:
+                raw = gzip.decompress(raw)
+            except Exception:
+                pass
         return raw.decode("utf-8", errors="replace")
     except Exception:
         return ""
@@ -222,39 +230,75 @@ class GroqSearchProvider(DiscoveryProvider):
         )
         return meta
 
-    def _extract_safe_http_400_info(self, e: urllib.error.HTTPError) -> dict[str, Optional[str]]:
-        """Safely inspect HTTP 400 JSON for type/code only (never log raw bodies or queries)."""
+    def _extract_safe_http_400_info(self, e: urllib.error.HTTPError) -> dict[str, Any]:
+        """Safely inspect HTTP 400 payload for classification without logging raw bodies/queries."""
         err_type: Optional[str] = None
         err_code: Optional[str] = None
+        has_json = False
+        has_failed_gen = False
+        msg_hint = ""
+        ctype_raw = ""
+        if getattr(e, "headers", None):
+            ctype_raw = str(e.headers.get("Content-Type") or "").split(";")[0].strip()
+        ctype = _sanitize_error_tag(ctype_raw.replace("/", "_")) or "unknown"
+
         text = _read_http_error_text(e)
+        body_bytes = len(text.encode("utf-8")) if text else 0
         if text:
             try:
                 payload = json.loads(text)
                 if isinstance(payload, dict):
+                    has_json = True
                     err_obj = payload.get("error") if isinstance(payload.get("error"), dict) else payload
                     err_type = _sanitize_error_tag(err_obj.get("type"))
                     err_code = _sanitize_error_tag(err_obj.get("code"))
+                    has_failed_gen = (
+                        "failed_generation" in err_obj or "failed_generation" in payload
+                    )
+                    raw_msg = err_obj.get("message") or payload.get("message") or payload.get("detail")
+                    if isinstance(raw_msg, str):
+                        msg_hint = raw_msg[:400].lower()
             except Exception:
                 pass
 
         type_l = (err_type or "").lower()
         code_l = (err_code or "").lower()
-        if "tool" in code_l or "tool" in type_l or "function" in code_l:
+        if (
+            "tool" in code_l
+            or "tool" in type_l
+            or "function" in code_l
+            or has_failed_gen
+            or any(k in msg_hint for k in ("tool call", "tool_use", "browser_search", "failed to call a function"))
+        ):
             kind = "tool_execution"
-        elif type_l == "invalid_request_error" or any(
-            k in code_l for k in ("schema", "invalid", "validation", "json")
+        elif (
+            type_l == "invalid_request_error"
+            or any(k in code_l for k in ("schema", "invalid", "validation", "json"))
+            or any(k in msg_hint for k in ("schema", "response_format", "json_validate", "validation"))
         ):
             kind = "schema_validation"
         else:
             kind = "bad_request"
 
-        info = {"kind": kind, "error_type": err_type, "error_code": err_code}
+        info: dict[str, Any] = {
+            "kind": kind,
+            "error_type": err_type,
+            "error_code": err_code,
+            "content_type": ctype,
+            "has_json": has_json,
+            "has_failed_generation": has_failed_gen,
+            "body_bytes": body_bytes,
+        }
         self.last_bad_request_info = info
         logger.warning(
-            "groq_search http_400 kind=%s type=%s code=%s model=%s",
+            "groq_search http_400 kind=%s type=%s code=%s ctype=%s json=%s failed_gen=%s bytes=%d model=%s",
             kind,
             err_type or "unknown",
             err_code or "unknown",
+            ctype,
+            has_json,
+            has_failed_gen,
+            body_bytes,
             self.model,
         )
         return info
@@ -296,21 +340,21 @@ class GroqSearchProvider(DiscoveryProvider):
     def _execute_request(self, req: urllib.request.Request, timeout: int = 240) -> dict:
         """Executes a single HTTP request within the shared search concurrency slot."""
         with limits.get_slots().hold("search"):
-            reserve_groq_call(
-                "browser_search",
-                self.model,
-                ceiling_error=SharedSearchBudgetExhaustedError(
-                    "DQ9 live call ceiling reached"
-                ),
-            )
+            budget = limits.get_groq_call_budget()
+            if budget.reserve_slot("browser_search", self.model) is None:
+                logger.warning(
+                    "Groq outgoing call BLOCKED by call budget (%d/%s) channel=browser_search model=%s",
+                    budget.spent(), budget.max_calls, self.model,
+                )
+                raise SharedSearchBudgetExhaustedError(
+                    "Groq request limit reached"
+                )
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
                 try:
-                    data = json.loads(raw.decode("utf-8"))
+                    return json.loads(raw.decode("utf-8"))
                 except Exception as ex:
                     raise ProviderResponseError(f"malformed JSON from provider: {ex}")
-                capture_q8_structure(data)
-                return data
 
     def discover(self, query: str, *, max_results: int = 8,
                  objective_hint: Optional[dict] = None) -> DiscoveryResult:
