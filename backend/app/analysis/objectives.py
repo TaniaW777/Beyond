@@ -19,9 +19,20 @@ _VALID_SCHEDULE = {"full_time", "part_time", "unknown"}
 _VALID_HORIZON = {"now", "later"}
 
 _FUTURE_PATTERNS = re.compile(
-    r"\b(in \d+\+? years|in the future|future|eventually|long-term|long term|"
+    r"\b(in (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|a few|several)\+? years|"
+    r"within (?:\d+|two|three|four|five|six|seven|eight|nine|ten|several)(?:\s+to\s+(?:\d+|five|ten|fifteen|twenty))? years|"
+    r"next decade|in the future|future|eventually|long-term|long term|"
     r"later in my career|career aspiration|aspire to become|"
     r"dans le futur|à long terme|plus tard|dans \d+ ans)\b",
+    re.IGNORECASE,
+)
+
+_CAREER_RESEARCH_PATTERN = re.compile(
+    r"\b(?:applied\s+(?:[a-z]+\s+){0,3}researcher|research\s+scientist|researcher|principal\s+investigator)\b",
+    re.IGNORECASE,
+)
+_CAREER_JOB_PATTERN = re.compile(
+    r"\b(?:engineer|developer|analyst|scientist|architect|consultant|specialist|manager|work as)\b",
     re.IGNORECASE,
 )
 
@@ -209,11 +220,58 @@ def validate_objectives(raw_objectives: list[Objective], profile: Any) -> list[O
         ))
 
     if validated:
+        _supplement_future_career_goal(validated, field_texts, primary_field)
         return validated
 
     # Deterministic Keyword Fallback (English and French)
     fallback_objectives = _keyword_fallback(field_texts, primary_field)
+    _supplement_future_career_goal(fallback_objectives, field_texts, primary_field)
     return fallback_objectives
+
+
+def _infer_career_goal_type(career_text: str) -> str:
+    for obj_type, pattern in _KEYWORD_RULES:
+        if pattern.search(career_text):
+            return obj_type
+    if _CAREER_RESEARCH_PATTERN.search(career_text):
+        return "research_position"
+    if _CAREER_JOB_PATTERN.search(career_text):
+        return "job"
+    return "other"
+
+
+def _supplement_future_career_goal(
+    objectives: list[Objective],
+    field_texts: dict[str, str],
+    primary_field: Optional[str],
+) -> None:
+    """Ensure explicit long-term career goals are preserved as horizon='later'
+    when omitted by model extraction or keyword rules."""
+    career_text = (field_texts.get("career_goals") or "").strip()
+    if not career_text:
+        return
+    if any("career_goals" in (getattr(o, "source_fields", None) or []) for o in objectives):
+        return
+    if not _FUTURE_PATTERNS.search(career_text):
+        return
+
+    obj_type = _infer_career_goal_type(career_text)
+    quote = career_text[:300].strip()
+    # Avoid duplicating an existing objective with the exact same (type, horizon='later')
+    if any(o.type == obj_type and o.horizon == "later" for o in objectives):
+        return
+    objectives.append(Objective(
+        id=f"o{len(objectives) + 1}",
+        type=obj_type,
+        field=primary_field or None,
+        level=None,
+        compensation=_determine_compensation(career_text),
+        schedule=_determine_schedule(career_text),
+        geography=None,
+        horizon="later",
+        quote=quote,
+        source_fields=["career_goals"],
+    ))
 
 
 def _keyword_fallback(field_texts: dict[str, str], primary_field: Optional[str]) -> list[Objective]:
