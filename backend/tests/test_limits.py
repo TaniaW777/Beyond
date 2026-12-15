@@ -696,6 +696,25 @@ def test_search_budget_threshold_below_12000():
 
 # --- permanent GroqCallBudget & transport enforcement ------------------------
 
+def test_startup_wires_groq_call_budget_from_env(monkeypatch):
+    """main.py startup wiring honors GROQ_CALL_BUDGET=30 and leaves unset uncapped."""
+    import backend.app.main as main_mod
+    from backend.app.config import load_settings
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GROQ_CALL_BUDGET", "30")
+    s30 = load_settings()
+    main_mod._apply_startup_budgets(s30)
+    assert L.get_groq_call_budget().max_calls == 30
+    assert L.get_groq_call_budget().remaining() == 30
+
+    monkeypatch.delenv("GROQ_CALL_BUDGET", raising=False)
+    s_default = load_settings()
+    main_mod._apply_startup_budgets(s_default)
+    assert L.get_groq_call_budget().max_calls is None
+    assert L.get_groq_call_budget().remaining() is None
+
+
 def test_release_slot_ownership_preserves_later_thread_reservation_deterministically():
     """Reproduces the A-reserves -> B-reserves -> A-rolls-back race using Events."""
     budget = L.GroqCallBudget(max_calls=5)

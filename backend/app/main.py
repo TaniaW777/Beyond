@@ -51,8 +51,18 @@ from .verification.extract import EvidenceExtractor
 from .verification.fetcher import SafeHttpFetcher
 from .verification.pipeline import VerificationService
 
+def _apply_startup_budgets(cfg) -> None:
+    """Configure process-lifetime S2/Groq budgets once at startup before serving."""
+    limits.configure_search_budget(cfg.discovery_token_budget)
+    limits.configure_groq_call_budget(
+        cfg.groq_call_budget
+        if isinstance(cfg.groq_call_budget, int) and not isinstance(cfg.groq_call_budget, bool)
+        else None
+    )
+
+
 settings = load_settings()
-limits.configure_search_budget(settings.discovery_token_budget)
+_apply_startup_budgets(settings)
 
 
 # --- Phase 2B S2: rate limits (spec 11.2) ---------------------------------------
