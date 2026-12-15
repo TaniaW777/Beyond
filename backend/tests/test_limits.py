@@ -1003,6 +1003,80 @@ def test_per_request_budget_blocks_verification_cascade_and_retries_atomically(m
     assert budget.remaining() == 0
 
 
+def test_concurrent_llm_and_browser_search_cannot_exceed_groq_call_budget(monkeypatch):
+    """20 concurrent LLM + browser_search threads against max_calls=10 execute exactly 10 urlopens."""
+    import json
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+
+    budget = L.configure_groq_call_budget(10)
+    lock = threading.Lock()
+    executed: list[tuple[str, str]] = []
+    outcomes: list[bool] = []
+    barrier = threading.Barrier(20)
+
+    def fake_urlopen(req, timeout=180):
+        payload = json.loads(req.data.decode("utf-8"))
+        channel = "browser_search" if payload.get("tools") else "llm_chat"
+        with lock:
+            executed.append((channel, payload["model"]))
+        if channel == "browser_search":
+            return _MockHttpJsonResponse({
+                "choices": [{"message": {"role": "assistant", "content": "[]"}}],
+                "usage": {"total_tokens": 50},
+            })
+        return _MockHttpJsonResponse({
+            "choices": [{"message": {"content": "ok"}}],
+            "usage": {"total_tokens": 10},
+        })
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    def _run_llm(idx: int):
+        chain = LLMChain([GroqProvider(f"model-llm-{idx}", "fake-key")], sleep_fn=lambda _s: None)
+        barrier.wait(timeout=5.0)
+        try:
+            chain.complete([{"role": "user", "content": "hi"}])
+            with lock:
+                outcomes.append(True)
+        except QuotaExhaustedError:
+            with lock:
+                outcomes.append(False)
+
+    def _run_search(idx: int):
+        search = GroqSearchProvider("fake-key", model=f"model-search-{idx}")
+        barrier.wait(timeout=5.0)
+        try:
+            search.discover(f"query {idx}")
+            with lock:
+                outcomes.append(True)
+        except SharedSearchBudgetExhaustedError:
+            with lock:
+                outcomes.append(False)
+
+    threads = [
+        *[threading.Thread(target=_run_llm, args=(i,)) for i in range(10)],
+        *[threading.Thread(target=_run_search, args=(i,)) for i in range(10)],
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5.0)
+        assert not t.is_alive()
+
+    assert outcomes.count(True) == 10
+    assert outcomes.count(False) == 10
+    assert len(executed) == 10
+    assert budget.spent() == 10
+    assert budget.rejected() == 10
+    assert budget.remaining() == 0
+    ledger = budget.ledger()
+    assert len(ledger) == 10
+    assert [e["seq"] for e in ledger] == list(range(1, 11))
+    assert {(e["channel"], e["model"]) for e in ledger} == set(executed)
+
+
 def test_release_slot_ownership_preserves_later_thread_reservation_deterministically():
     """Reproduces the A-reserves -> B-reserves -> A-rolls-back race using Events."""
     budget = L.GroqCallBudget(max_calls=5)
