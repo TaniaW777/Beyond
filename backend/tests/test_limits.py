@@ -742,6 +742,71 @@ def test_startup_wires_groq_call_budget_from_env(monkeypatch):
     assert L.get_groq_call_budget().remaining() is None
 
 
+def test_zero_groq_call_budget_blocks_all_outgoing_requests(monkeypatch):
+    from backend.app.discovery.base import DiscoveryService
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.schemas import DiscoveryStatus
+
+    L.configure_groq_call_budget(0)
+    urlopen_calls = 0
+
+    def fail_if_called(req, timeout=180):
+        nonlocal urlopen_calls
+        urlopen_calls += 1
+        raise AssertionError("urlopen must never be reached when budget is 0")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail_if_called)
+
+    chain = LLMChain([GroqProvider("openai/gpt-oss-120b", "fake-key")], sleep_fn=lambda _s: None)
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "hi"}])
+
+    search = GroqSearchProvider("fake-key")
+    with pytest.raises(SharedSearchBudgetExhaustedError):
+        search.discover("q")
+
+    svc = DiscoveryService(primary=search)
+    res = svc.discover_run([{"theme": "scholarship:funded", "query": "q1"}])
+    assert res.status == DiscoveryStatus.BUDGET_EXHAUSTED
+    assert urlopen_calls == 0
+    assert L.get_groq_call_budget().spent() == 0
+    assert L.get_groq_call_budget().rejected() == 3
+
+
+def test_failed_transport_does_not_refund_reserved_slot(monkeypatch):
+    """An accepted reservation that enters urlopen stays consumed even on HTTP 500 or URLError."""
+    import urllib.error
+    from backend.app.discovery.groq_search import GroqSearchProvider, SharedSearchBudgetExhaustedError
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+
+    budget = L.configure_groq_call_budget(2)
+
+    calls = 0
+
+    def failing_urlopen(req, timeout=180):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise _mock_http_err(500)
+        raise urllib.error.URLError("connection reset")
+
+    monkeypatch.setattr("urllib.request.urlopen", failing_urlopen)
+
+    chain = LLMChain([GroqProvider("openai/gpt-oss-120b", "fake-key")], sleep_fn=lambda _s: None)
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "hi"}])
+    assert calls == 2
+    assert budget.spent() == 2
+    assert budget.remaining() == 0
+
+    with pytest.raises(SharedSearchBudgetExhaustedError):
+        GroqSearchProvider("fake-key").discover("q")
+    assert calls == 2
+
+
 def test_per_request_budget_blocks_verification_cascade_and_retries_atomically(monkeypatch):
     """Multi-attempt EvidenceExtractor + LLMChain fallback/retry halts BEFORE urlopen exceeding max_calls."""
     from backend.app.llm.base import LLMChain
