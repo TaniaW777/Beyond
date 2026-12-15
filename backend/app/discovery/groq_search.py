@@ -11,6 +11,7 @@ DQ4: Robust candidate extraction using extraction.extract_candidates.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import math
@@ -85,11 +86,19 @@ def _sanitize_error_tag(value: Any, max_len: int = 64) -> Optional[str]:
 
 
 def _read_http_error_text(err: urllib.error.HTTPError, max_bytes: int = 8192) -> str:
-    """Safely read up to max_bytes from an HTTPError body without raising."""
+    """Safely read up to max_bytes from an HTTPError body (handling gzip) without raising."""
     try:
         raw = err.read(max_bytes)
         if not raw:
             return ""
+        enc = ""
+        if getattr(err, "headers", None):
+            enc = str(err.headers.get("Content-Encoding") or "").lower()
+        if "gzip" in enc or raw[:2] == b"\x1f\x8b":
+            try:
+                raw = gzip.decompress(raw)
+            except Exception:
+                pass
         return raw.decode("utf-8", errors="replace")
     except Exception:
         return ""
