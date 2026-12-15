@@ -775,6 +775,155 @@ def test_zero_groq_call_budget_blocks_all_outgoing_requests(monkeypatch):
     assert L.get_groq_call_budget().rejected() == 3
 
 
+def test_groq_call_budget_30_blocks_31st_and_prevents_bypass_across_pipeline(monkeypatch):
+    """ProfileAnalyzer (repair), GroqSearchProvider (429 retry), EvidenceExtractor (repair+failover),
+    and AdvisorService share one GroqCallBudget(30); attempt #31 is blocked BEFORE urlopen."""
+    import json
+    from types import SimpleNamespace
+    from backend.app.advisor.chat import AdvisorError, AdvisorService
+    from backend.app.analysis.profile_analyzer import ProfileAnalyzer
+    from backend.app.discovery.base import DiscoveryService
+    from backend.app.discovery.groq_search import GroqSearchProvider
+    from backend.app.llm.base import LLMChain, QuotaExhaustedError
+    from backend.app.llm.groq import GroqProvider
+    from backend.app.schemas import DiscoveryStatus, ProfileInput
+    from backend.app.verification.extract import EvidenceExtractor
+
+    budget = L.configure_groq_call_budget(30)
+    urlopen_calls = 0
+
+    profile_json = json.dumps({
+        "summary": "CS student seeking funded ML Master's.",
+        "user_evidence": [{"kind": "degree", "value": "BSc CS"}],
+        "goals": ["Funded Master's in ML"],
+        "constraints": [],
+        "signal_to_explore": [],
+        "section_assessments": {},
+        "preparation_priorities": [],
+        "profile_uncertainties": [],
+        "search_signals": {
+            "target_field": "Machine Learning",
+            "target_degree": "Master's",
+            "funding_requirement": "fully funded",
+            "objectives": [{
+                "id": "o1",
+                "type": "degree_program",
+                "field": "Machine Learning",
+                "level": "Master's",
+                "compensation": "paid",
+                "horizon": "now",
+                "quote": "A fully funded Master's in ML",
+                "source_fields": ["immediate_priority"],
+            }],
+        },
+    })
+    verify_json = json.dumps({
+        "evidence": [{
+            "category": "funding",
+            "value": "full tuition waiver and stipend",
+            "snippet": "full tuition waiver and stipend",
+            "explicit": True,
+        }]
+    })
+    advisor_json = json.dumps({"answer": "Apply to c1."})
+
+    def fake_urlopen(req, timeout=180):
+        nonlocal urlopen_calls
+        urlopen_calls += 1
+        payload = json.loads(req.data.decode("utf-8"))
+        if payload.get("tools"):
+            if urlopen_calls == 4:
+                raise _mock_http_err(429, headers={"Retry-After": "1"})
+            return _MockHttpJsonResponse({
+                "choices": [{
+                    "message": {
+                        "role": "assistant",
+                        "content": '```json\n[{"name": "ML Scholarship", "url": "https://example.edu/ml"}]\n```',
+                    },
+                }],
+                "usage": {"total_tokens": 50},
+            })
+        system_prompt = (payload.get("messages") or [{}])[0].get("content", "")
+        if "strategic profile analyst" in system_prompt:
+            if urlopen_calls == 1:
+                raise _mock_http_err(429)  # retry consumes #1 before succeeding on #2 or failover #3
+            if urlopen_calls == 2:
+                return _MockHttpJsonResponse({"choices": [{"message": {"content": "{bad"}}]})
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": profile_json}}]})
+        if "strategic education & opportunity advisor" in system_prompt:
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": advisor_json}}]})
+        if "verify" in system_prompt.lower() or "claims" in system_prompt.lower():
+            if urlopen_calls == 6:
+                return _MockHttpJsonResponse({"choices": [{"message": {"content": "{bad"}}]})
+            return _MockHttpJsonResponse({"choices": [{"message": {"content": verify_json}}]})
+        return _MockHttpJsonResponse({"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+
+    chain = LLMChain(
+        [
+            GroqProvider("openai/gpt-oss-120b", "fake-key"),
+            GroqProvider("openai/gpt-oss-20b", "fake-key"),
+        ],
+        sleep_fn=lambda _s: None,
+    )
+    # 1-3: ProfileAnalyzer (429 retry + malformed JSON repair/failover)
+    analysis = ProfileAnalyzer(chain).analyze(ProfileInput(immediate_priority="A fully funded Master's in ML"))
+    assert analysis.search_signals.target_field == "Machine Learning"
+
+    # 4-5: GroqSearchProvider (429 retry + success)
+    search = GroqSearchProvider("fake-key")
+    svc = DiscoveryService(primary=search)
+    dres = svc.discover_run([{"theme": "degree:funded", "query": "funded ML masters"}])
+    assert dres.status == DiscoveryStatus.SUCCESS
+
+    # 6-7: EvidenceExtractor (malformed JSON -> repair/failover)
+    extractor = EvidenceExtractor(chain, max_repair_attempts=1)
+    outcome = extractor.extract_detailed("full tuition waiver and stipend", "https://example.edu/ml", True)
+    assert len(outcome.drafts) == 1
+
+    # 8: AdvisorService
+    advisor = AdvisorService(chain)
+    adv_resp = advisor.chat(
+        SimpleNamespace(data={"chat": []}),
+        "Should I apply?",
+        'DATA\nrecommended_application_target_ids: ["c1"]\nDATA',
+        {"c1"},
+        None,
+        recommended_ids={"c1"},
+    )
+    assert "c1" in adv_resp.answer
+    assert urlopen_calls == 8
+    assert budget.spent() == 8
+
+    # Consume calls 9..30 across chat & search
+    while budget.spent() < 29:
+        chain.complete([{"role": "user", "content": "ping"}])
+    assert svc.discover_run([{"theme": "degree:funded", "query": "q30"}]).status == DiscoveryStatus.SUCCESS
+    assert urlopen_calls == 30
+    assert budget.spent() == 30
+    assert budget.remaining() == 0
+
+    # Attempt #31 across LLMChain, Verification, Advisor, and Discovery must block BEFORE urlopen
+    with pytest.raises(QuotaExhaustedError):
+        chain.complete([{"role": "user", "content": "ping 31"}])
+    v31 = extractor.extract_detailed("full tuition waiver", "https://example.edu/ml", True)
+    assert v31.transient is True
+    with pytest.raises(AdvisorError):
+        advisor.chat(
+            SimpleNamespace(data={"chat": []}),
+            "Follow-up?",
+            'DATA\nrecommended_application_target_ids: ["c1"]\nDATA',
+            {"c1"},
+            None,
+            recommended_ids={"c1"},
+        )
+    res_31 = svc.discover_run([{"theme": "degree:funded", "query": "q31"}])
+    assert res_31.status == DiscoveryStatus.BUDGET_EXHAUSTED
+    assert res_31.shared_budget_stopped is True
+    assert urlopen_calls == 30
+
+
 def test_failed_transport_does_not_refund_reserved_slot(monkeypatch):
     """An accepted reservation that enters urlopen stays consumed even on HTTP 500 or URLError."""
     import urllib.error
