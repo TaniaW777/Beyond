@@ -13,13 +13,29 @@
 </p>
 
 <p align="center">
+  <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI 0.142.2" src="https://img.shields.io/badge/FastAPI-0.142.2-009688?logo=fastapi&logoColor=white">
+  <img alt="Pydantic v2" src="https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
+  <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
+  <img alt="Groq LLM & Search" src="https://img.shields.io/badge/Groq-LLM%20%26%20Search-F55036">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-blue"></a>
+  <a href="#known-limitations-and-release-gates"><img alt="Status Local Prototype" src="https://img.shields.io/badge/Status-Local%20Prototype-yellow"></a>
+</p>
+
+<p align="center">
+  <a href="#about-beyond">Overview</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#architecture-and-data-flow">Architecture</a> ·
   <a href="#getting-started">Getting Started</a> ·
-  <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="#api-overview">API Overview</a> ·
-  <a href="#testing-diagnostics-and-ci">Testing &amp; CI</a> ·
-  <a href="#known-limitations-and-release-gates">Limitations</a> ·
-  <a href="#documentation-index">Docs</a>
+  <a href="#testing-diagnostics-and-ci">Testing</a> ·
+  <a href="#license-and-third-party-credits">License</a>
 </p>
 
 > **Project status:** Offline backend (`1,043 passed`) and frontend (`241 passed`) suites pass with deterministic mocks/loopback servers, and the local web application runs as a single-session prototype. There is no public cloud deployment yet, live Groq end-to-end validation remains partial (`DQ9` Journey 2 hit an unresolved internship `browser_search` HTTP `400`), and several planned features (CV upload, Weekly Mission generation, PDF export, and user accounts) are deferred.
@@ -29,12 +45,12 @@
 ## Contents
 
 - [About Beyond](#about-beyond)
+- [Screenshots](#screenshots)
 - [Who Uses Beyond](#who-uses-beyond)
 - [Features and Scope](#features-and-scope)
 - [Technology Choices and Trade-offs](#technology-choices-and-trade-offs)
 - [Architecture and Data Flow](#architecture-and-data-flow)
 - [Privacy, Data Handling, and Security](#privacy-data-handling-and-security)
-- [Screenshots](#screenshots)
 - [Project History and Maintainer](#project-history-and-maintainer)
 - [Repository Structure](#repository-structure)
 - [Getting Started](#getting-started)
@@ -62,6 +78,47 @@
 6. **Grounded advisor chat** (`POST /api/advisor/chat`) — Applicants can ask follow-up questions over their current session context, filtered by a deterministic output guard that prevents recommending excluded items or inventing unverified opportunities.
 
 **Core separation of concerns.** Language models handle unstructured text extraction, search execution, and conversational phrasing; eligibility exclusions, numerical scoring, session lifecycles, SSRF checks, rate limits, and advisor grounding are enforced deterministically on the server.
+
+---
+
+## Screenshots
+
+Captured directly from the local running web interface (`http://127.0.0.1:8443/`, `1440x900` desktop viewport) with no mockups, no code changes, and no Groq API requests:
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/landing-page.png" alt="Beyond landing page hero view" width="100%">
+      <br><sub><strong>Landing page (<code>/</code>):</strong> Hero header, navigation links, value proposition, and campus card.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/landing-filters.png" alt="Beyond interactive exploration filters on landing page" width="100%">
+      <br><sub><strong>Interactive filters (<code>/#opportunities</code>):</strong> <code>Interest or field</code> dropdown open over the three illustrative cards.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/profile-intake.png" alt="Beyond profile intake form with disabled CV card" width="100%">
+      <br><sub><strong>Profile intake (<code>/start</code>):</strong> Ephemeral session banner, disabled CV card, and structured text inputs.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/profile-review.png" alt="Beyond profile review step before analysis" width="100%">
+      <br><sub><strong>Profile review (<code>/review</code>):</strong> Client review step with sample academic inputs before submitting to <code>POST /api/profile</code>.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/guide-navigation.png" alt="Beyond method guide with sticky table of contents" width="100%">
+      <br><sub><strong>Method guide (<code>/guide</code>):</strong> Sticky left <code>IN THIS REPORT</code> navigation highlighting the active section.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mission-deferred.png" alt="Beyond Weekly Mission screen displaying deferred status" width="100%">
+      <br><sub><strong>Deferred screen (<code>/mission</code>):</strong> Displays `"Weekly Mission is planned for a later version."` and links to the advisor and action plan.</sub>
+    </td>
+  </tr>
+</table>
+
+> **Omitted screenshots:** Live pipeline result screens (`/profile`, `/opportunities`, `/opportunity`, `/action-plan`, `/advisor`) require outgoing Groq API calls to populate real responses, so they were omitted under offline documentation rules rather than filled with synthetic mocks.
 
 ---
 
@@ -189,47 +246,6 @@ flowchart TD
 
 ---
 
-## Screenshots
-
-Captured directly from the local running web interface (`http://127.0.0.1:8443/`, `1440x900` desktop viewport) with no mockups, no code changes, and no Groq API requests:
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/landing-page.png" alt="Beyond landing page hero view" width="100%">
-      <br><sub><strong>Landing page (<code>/</code>):</strong> Hero header, navigation links, value proposition, and campus card.</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/landing-filters.png" alt="Beyond interactive exploration filters on landing page" width="100%">
-      <br><sub><strong>Interactive filters (<code>/#opportunities</code>):</strong> <code>Interest or field</code> dropdown open over the three illustrative cards.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/profile-intake.png" alt="Beyond profile intake form with disabled CV card" width="100%">
-      <br><sub><strong>Profile intake (<code>/start</code>):</strong> Ephemeral session banner, disabled CV card, and structured text inputs.</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/profile-review.png" alt="Beyond profile review step before analysis" width="100%">
-      <br><sub><strong>Profile review (<code>/review</code>):</strong> Client review step with sample academic inputs before submitting to <code>POST /api/profile</code>.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/guide-navigation.png" alt="Beyond method guide with sticky table of contents" width="100%">
-      <br><sub><strong>Method guide (<code>/guide</code>):</strong> Sticky left <code>IN THIS REPORT</code> navigation highlighting the active section.</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/mission-deferred.png" alt="Beyond Weekly Mission screen displaying deferred status" width="100%">
-      <br><sub><strong>Deferred screen (<code>/mission</code>):</strong> Displays `"Weekly Mission is planned for a later version."` and links to the advisor and action plan.</sub>
-    </td>
-  </tr>
-</table>
-
-> **Omitted screenshots:** Live pipeline result screens (`/profile`, `/opportunities`, `/opportunity`, `/action-plan`, `/advisor`) require outgoing Groq API calls to populate real responses, so they were omitted under offline documentation rules rather than filled with synthetic mocks.
-
----
-
 ## Project History and Maintainer
 
 Git history on `https://github.com/TaniaW777/Beyond.git` shows development by a single contributor (`TaniaW777` / ZABRE Tania across 203 commits through PR `#24`), progressing from the initial pipeline and SSRF/rate-limit hardening through data-quality diagnostics (`DQ1`–`DQ9`) and Milestone M5.
@@ -241,8 +257,10 @@ Git history on `https://github.com/TaniaW777/Beyond.git` shows development by a 
 ```text
 beyond/
 ├── .env.example              # Backend environment template (copy to .env)
+├── LICENSE                   # MIT License (Beyond original source code; exclusions in THIRD_PARTY_NOTICES.md)
 ├── PROGRESS.md               # Historical phase-by-phase build log
 ├── README.md
+├── THIRD_PARTY_NOTICES.md    # Licensing scope, precautionary icon notices, fonts, AI imagery, and services
 ├── backend/
 │   ├── constraints.txt       # Tested Python dependency pins (incl. dnspython==2.9.2)
 │   ├── pytest.ini            # Pytest config (testpaths = tests)
@@ -578,7 +596,10 @@ Observed directly on `docs/readme-refresh` (offline mocks/loopback servers only;
 
 ## License and Third-Party Credits
 
-- **Application source code:** No repository-level `LICENSE` file exists yet; source code licensing terms are currently unspecified.
-- **Typography:** Self-hosted `Inter` and `Lora` WOFF2 font families under `frontend/public/fonts/` are distributed under the SIL Open Font License 1.1 ([frontend/public/fonts/Inter-OFL.txt](frontend/public/fonts/Inter-OFL.txt), [frontend/public/fonts/Lora-OFL.txt](frontend/public/fonts/Lora-OFL.txt)).
-- **UI & static media assets:** Static SVGs and PNGs under `frontend/public/assets/` (`8f016.png`, `b3005.png`, icons, and wordmark) are bundled exports from the application's Figma design files.
-- **External AI & search sources:** Live discovery and analysis integrate Groq API (`api.groq.com`) and curated public listings from Opportunities for Youth when primary search is unavailable.
+- **Application source code & MIT scope:** Beyond's original application source code (`backend/`, `frontend/src/`, excluding third-party packages) is licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Wendtoin Filomène Tania ZABRE`). Beyond's MIT License **does not** automatically cover third-party software dependencies, bundled fonts, generated UI icons, Figma Make-generated raster images, documentation screenshots reproducing generated assets, or external services. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete scope and asset boundaries.
+- **Brand artwork (`frontend/public/favicon.svg` & brand SVGs):** Beyond's brand graphics (`165e1.svg`, `8d2bc.svg`, `968ea.svg`, `ad021.svg`, `bf387.svg`, `c3393.svg`, `d8774.svg`, `e958e.svg`, and the outer framing of `c636d.svg` and `f286d.svg`) began as the owner's hand-drawn designs and were subsequently refined in Figma using her instructions. Original human-authored expression is contributed under the [MIT License](LICENSE); purely AI-assisted modifications carry no claim of exclusive copyright ownership, and the embedded icon-like elements (`c636d.svg#Rocket`, `f286d.svg#arrow-up-right`) are excluded from Beyond's MIT claim.
+- **Open-source dependencies:** Runtime and development packages across Python and Node remain governed by their respective upstream licenses (`MIT`, `BSD-3-Clause`, `ISC`, and `Apache-2.0`).
+- **UI icons (`frontend/public/assets/`):** The 49 UI SVG files and the two embedded elements (`c636d.svg#Rocket`, `f286d.svg#arrow-up-right`) were exported through **Figma Make** and show strong geometric similarities to Lucide and Feather definitions, though their exact upstream package provenance is not confirmed (`frontend/package.json` has no icon-library dependency and no `.fig` source manifest exists). They are excluded from Beyond's MIT claim, and precautionary Lucide (ISC) and Feather (MIT) notices are reproduced in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Typography (`frontend/public/fonts/`):** Self-hosted `Inter` and `Lora` WOFF2 font families remain governed by the SIL Open Font License 1.1 ([frontend/public/fonts/Inter-OFL.txt](frontend/public/fonts/Inter-OFL.txt), [frontend/public/fonts/Lora-OFL.txt](frontend/public/fonts/Lora-OFL.txt)).
+- **AI-generated raster images & screenshots:** `frontend/public/assets/8f016.png` and `frontend/public/assets/b3005.png` were generated in **Figma Make** on a personal free Starter account from the owner's original text descriptions, and carry provenance-related metadata identifying Google Generative AI (`Made with Google AI`, `trainedAlgorithmicMedia`, C2PA, and SynthID watermarking; metadata does not establish exclusive copyright ownership or guarantee non-infringement). They — along with visual captures in `docs/screenshots/landing-page.png`, `docs/screenshots/profile-intake.png`, and `docs/screenshots/profile-review.png` — are excluded from Beyond's MIT claim; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **External AI & search services:** Groq (`api.groq.com`), Figma / Figma Make, underlying model providers, and Opportunities for Youth remain governed by their respective provider terms and are excluded from Beyond's MIT License.
