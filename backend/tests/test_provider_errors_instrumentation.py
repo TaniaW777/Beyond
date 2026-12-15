@@ -486,11 +486,11 @@ def test_http_400_structured_tool_execution_logged_safely_without_retry(caplog):
     assert exc_info.value.failure_kind == "tool_execution"
     assert exc_info.value.error_type == "invalid_request_error"
     assert exc_info.value.error_code == "tool_use_failed"
-    assert provider.last_bad_request_info == {
-        "kind": "tool_execution",
-        "error_type": "invalid_request_error",
-        "error_code": "tool_use_failed",
-    }
+    assert provider.last_bad_request_info["kind"] == "tool_execution"
+    assert provider.last_bad_request_info["error_type"] == "invalid_request_error"
+    assert provider.last_bad_request_info["error_code"] == "tool_use_failed"
+    assert provider.last_bad_request_info["has_json"] is True
+    assert provider.last_bad_request_info["has_failed_generation"] is True
 
     log_blob = "\n".join(r.getMessage() for r in caplog.records)
     assert "kind=tool_execution" in log_blob
